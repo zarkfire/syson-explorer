@@ -15,7 +15,16 @@ explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise
     pip install -r requirements.txt
     cp .env.example .env               # Windows : copy .env.example .env  puis editer l'URL
 
+## Validation sur ton instance (a faire une fois)
+1. `python probe_api.py` -> `probe_output/` (JSON brut).
+2. `streamlit run app.py` -> onglet **6. Diagnostic** : types et champs reellement presents,
+   references non resolues, connecteurs non reconnus.
+3. Si des champs/types different des hypotheses, copier `config/schema_overrides.example.json` vers
+   `config/schema_overrides.json` et l'adapter (ex. `"+connector_end_keys": ["monChamp"]`). Relancer.
+4. Telecharger le rapport de diagnostic (JSON) : il suffit pour affiner les extracteurs.
+
 ## Utilisation
+0. Raccourci : `run.bat` (Windows) ou `./run.sh` : installe et lance l'interface.
 1. **Sonder l'API** (a faire en premier) : `python probe_api.py` -> dossier `probe_output/`
    (projets, commits, comptage des `@type`, echantillons bruts).
 2. **Lancer l'interface** : `streamlit run app.py`   (pas `python app.py`).
@@ -29,8 +38,9 @@ explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise
 | 1. Connexion | URL, authentification (aucune / bearer / basic), timeout, SSL, statut |
 | 2. Exploration | projet, repartition des `@type`, recherche nom/type/id, JSON brut |
 | 3. Analyse des Parts | Parts (usage/definition), ports (propres et herites), connecteurs |
-| 4. Echanges | entre deux Parts, voisinage d'une Part, vue d'ensemble ; filtres ; diagramme ; export `.dot` |
-| 5. Extraction | donnees au choix, perimetre modele/package/Part, export CSV (zip), Excel, JSON |
+| 4. Echanges | entre deux Parts, voisinage d'une Part, vue d'ensemble (+ matrice N2) ; filtres ; diagramme ; export `.dot` |
+| 5. Extraction | donnees au choix (+ Interfaces, Requirements, Actions, States... et n'importe quel `@type`), perimetre modele/package/Part, export CSV (zip), Excel, JSON |
+| 6. Diagnostic | contenu reel du modele, references non resolues, recommandations, rapport JSON |
 
 ## Architecture
     app.py            point d'entree Streamlit
@@ -41,8 +51,8 @@ explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise
     visualization/    generation DOT (Graphviz)
     export/           CSV / Excel / JSON
     ui/               composants Streamlit
-    config/           parametres (.env)
-    tests/            27+ tests (fixture synthetique)
+    config/           parametres (.env), schema des champs (schema.py), logs
+    tests/            40 tests (fixture synthetique, UI de bout en bout)
 
 **Ajouter un extracteur** (Interfaces, Requirements, Actions, States...) : creer
 `extractors/<nom>.py` avec une classe decoree `@register` (attribut `key`, methode
@@ -55,6 +65,12 @@ explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise
 - Les Memberships et autres relations sont transparents pour la hierarchie.
 - Endpoints limites a ceux documentes par SysON ; pagination : `Link rel="next"` suivi si present,
   `SYSON_PAGE_SIZE` vide par defaut.
+
+## Logs
+`logs/syson_explorer.log` (rotation 3 x 1 Mo) ; niveau via `SYSON_LOG_LEVEL` (DEBUG pour tracer chaque requete). Aucun jeton n'est journalise.
+
+## Pistes d'evolution
+Voir `ROADMAP.md` et `CHANGELOG.md`. Docker : `Dockerfile` fourni, non teste ici.
 
 ## Limites connues
 - Authentification et pagination reelles de ton instance non verifiees.

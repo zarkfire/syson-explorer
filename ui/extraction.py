@@ -3,23 +3,36 @@ from __future__ import annotations
 
 import streamlit as st
 
-from export.exporters import to_csv, to_csv_zip, to_excel, to_json, to_frame
+from export.exporters import safe_name, to_csv, to_csv_zip, to_excel, to_frame, to_json
 from extractors.packages import PackageExtractor
 from extractors.parts import PartExtractor
-from services.extraction import DATASETS, Scope, extract_scope
+from models.index import is_relationship
+from services.extraction import CORE_DATASETS, Scope, available_datasets, extract_scope
 from ui.analysis import load_index
 from ui.compat import show_df
 
 LABELS = {"parts": "Parts", "ports": "Ports", "connectors": "Connecteurs",
-          "exchanges": "Echanges (Part/Port source -> destination)", "packages": "Packages"}
+          "exchanges": "Echanges (Part/Port source -> destination)", "packages": "Packages",
+          "interfaces": "Interfaces", "item_definitions": "Item Definitions",
+          "requirements": "Requirements", "actions": "Actions", "states": "States",
+          "allocations": "Allocations", "associations": "Associations"}
+
+
+def label(key: str) -> str:
+    return LABELS.get(key, key[5:] + " (type libre)" if key.startswith("type:") else key)
 
 
 def render_extraction(client, project_id: str, project_name: str = "") -> None:
     idx = load_index(client, project_id)
     if idx is None:
         return
-    chosen = st.multiselect("Donnees a extraire", DATASETS, default=["parts", "ports", "connectors"],
-                            format_func=lambda k: LABELS[k])
+    chosen = st.multiselect("Donnees a extraire", available_datasets(),
+                            default=["parts", "ports", "connectors"], format_func=label)
+    present = sorted({e.get("@type") for e in idx.elements if e.get("@type")
+                      and not is_relationship(e.get("@type"))})
+    extra = st.multiselect("Autres types presents dans le modele (extraction generique)",
+                           [f"type:{t}" for t in present], format_func=label)
+    chosen = chosen + extra
     kind = st.radio("Perimetre", ["Modele complet", "Package", "Part"], horizontal=True)
     scope = Scope()
     if kind == "Package":
@@ -46,7 +59,7 @@ def render_extraction(client, project_id: str, project_name: str = "") -> None:
     if meta["unresolved_connectors"]:
         st.warning(f"{meta['unresolved_connectors']} connecteur(s) avec extremite(s) non resolue(s) "
                    "(signalees dans les colonnes *_note).")
-    tabs = st.tabs([LABELS[k].split(" (")[0] for k in payload["data"]])
+    tabs = st.tabs([label(k).split(" (")[0] for k in payload["data"]])
     for tab, (name, rows) in zip(tabs, payload["data"].items()):
         with tab:
             if rows:
@@ -55,12 +68,12 @@ def render_extraction(client, project_id: str, project_name: str = "") -> None:
                 st.caption("Aucune donnee dans ce perimetre.")
 
     st.divider()
-    stem = f"syson_{(project_name or project_id)[:24]}".replace(" ", "_")
+    stem = safe_name(f"syson_{(project_name or project_id)[:24]}").replace(" ", "_")
     c1, c2, c3 = st.columns(3)
     data = payload["data"]
     if len(data) == 1:
         (only, rows), = data.items()
-        c1.download_button("Telecharger CSV", to_csv(rows), f"{stem}_{only}.csv", "text/csv")
+        c1.download_button("Telecharger CSV", to_csv(rows), f"{stem}_{safe_name(only)}.csv", "text/csv")
     else:
         c1.download_button("Telecharger CSV (zip)", to_csv_zip(data), f"{stem}_csv.zip", "application/zip")
     c2.download_button("Telecharger Excel", to_excel(payload), f"{stem}.xlsx",

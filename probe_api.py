@@ -14,6 +14,7 @@ from pathlib import Path
 
 from api.client import SysonClient
 from api.errors import SysonError
+from config.logging_setup import setup_logging
 from config.settings import Settings
 from models.element import type_counts
 
@@ -36,7 +37,7 @@ def main() -> int:
     ap.add_argument("--samples", type=int, default=3, help="echantillons par type")
     ap.add_argument("--out", default="probe_output")
     args = ap.parse_args()
-    logging.basicConfig(level=logging.INFO)
+    setup_logging()
 
     settings = Settings.from_env()
     if args.url:
@@ -63,9 +64,10 @@ def main() -> int:
             if sample:
                 dump(out, f"sample_{t}.json", sample)
         # Test des endpoints "incertains" (reponse = info utile meme si 404)
-        for path in (f"/projects/{pid}/roots", f"/projects/{pid}/commits/{pid}/roots"):
+        for tag, path in (("projet", f"/projects/{pid}/roots"),
+                          ("commit", f"/projects/{pid}/commits/{pid}/roots")):
             try:
-                dump(out, "roots_" + str(abs(hash(path)))[:6] + ".json", client.get(path))
+                dump(out, f"roots_{tag}.json", client.get(path))
                 print(f"  OK  {path}")
             except SysonError as e:
                 print(f"  KO  {path} : {e}")

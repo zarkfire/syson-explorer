@@ -6,18 +6,13 @@ Les Memberships/relations sont transparents pour la hierarchie (real_parent).
 """
 from __future__ import annotations
 
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
-CHILD_KEYS = ("ownedMember", "ownedFeature", "ownedElement", "ownedRelatedElement", "ownedEnd")
-REL_KEYS = ("ownedRelationship",)
-OWNER_KEYS = ("owner", "owningRelatedElement", "owningNamespace", "owningType",
-              "owningMembership", "owningFeatureMembership")
-_REL_SUFFIXES = ("Membership", "Typing", "Subsetting", "Specialization", "Conjugation",
-                 "Redefinition", "Relationship", "Chaining", "Import")
+from config import schema
 
 
 def is_relationship(type_name: str | None) -> bool:
-    return bool(type_name) and type_name.endswith(_REL_SUFFIXES)
+    return bool(type_name) and type_name.endswith(tuple(schema.get("relationship_suffixes")))
 
 
 class ModelIndex:
@@ -26,6 +21,7 @@ class ModelIndex:
         self.by_id: dict[str, dict] = {e["@id"]: e for e in self.elements if "@id" in e}
         self._parent: dict[str, str] = {}
         self._children: dict[str, list[str]] | None = None
+        self.memo: dict[str, Any] = {}   # cache des extractions (voir extractors.base.cached_rows)
         self._build_parents()
 
     # -- references ---------------------------------------------------
@@ -56,7 +52,10 @@ class ModelIndex:
     def name(el: dict | None) -> str | None:
         if not el:
             return None
-        return el.get("declaredName") or el.get("name") or el.get("shortName") or None
+        for k in schema.get("name_keys"):
+            if el.get(k):
+                return el[k]
+        return None
 
     # -- hierarchie ---------------------------------------------------
     def _build_parents(self) -> None:
@@ -64,10 +63,10 @@ class ModelIndex:
             eid = el.get("@id")
             if not eid:
                 continue
-            for key in CHILD_KEYS + REL_KEYS:
+            for key in schema.get("child_keys") + schema.get("relationship_keys"):
                 for child in self.ref_ids(el.get(key)):
                     self._parent.setdefault(child, eid)
-            for key in OWNER_KEYS:
+            for key in schema.get("owner_keys"):
                 for owner in self.ref_ids(el.get(key)):
                     self._parent.setdefault(eid, owner)
 
@@ -116,12 +115,13 @@ class ModelIndex:
 
     # -- typage -------------------------------------------------------
     def typed_by(self, el: dict) -> list[tuple[str, dict | None]]:
-        ids = self.ref_ids(el.get("type"))
-        for key in ("ownedTyping", "featureTyping", "ownedRelationship"):
+        targets = schema.get("typing_target_keys")
+        ids = [i for k in targets for i in self.ref_ids(el.get(k))]
+        for key in schema.get("typing_container_keys"):
             for rid in self.ref_ids(el.get(key)):
                 rel = self.by_id.get(rid)
                 if rel and str(rel.get("@type", "")).endswith("Typing"):
-                    ids.extend(self.ref_ids(rel.get("type")))
+                    ids.extend(i for k in targets for i in self.ref_ids(rel.get(k)))
         seen, out = set(), []
         for i in ids:
             if i not in seen:

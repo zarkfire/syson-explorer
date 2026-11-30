@@ -75,6 +75,7 @@ class SysonClient:
             items.extend(body)
             m = _NEXT_RE.search(resp.headers.get("Link", ""))
             url, params = (m.group(1) if m else None), None
+        log.info("GET %s -> %d element(s)", path, len(items))
         self._cache[key] = (time.time(), items)
         return items
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from config import schema
 from extractors.base import NOT_SET, register
 from models.index import ModelIndex
 
@@ -8,8 +9,9 @@ HOLDER_TYPES = {"PartUsage", "PartDefinition"}
 
 
 def _conjugated(index: ModelIndex, port: dict, typed) -> object:
-    if "isConjugated" in port:
-        return port["isConjugated"]
+    flag = schema.first(port, "conjugated_keys")
+    if flag is not None:
+        return flag
     for _, t in typed:
         if t and (t.get("@type") == "ConjugatedPortDefinition" or str(index.name(t) or "").startswith("~")):
             return True
@@ -30,7 +32,7 @@ class PortExtractor:
                 "id": c["@id"], "name": index.name(c) or NOT_SET, "@type": c["@type"],
                 "owner_id": owner_id, "origin": origin,
                 "port_type": "; ".join(index.name(t) or f"{i} (non resolu)" for i, t in typed) or NOT_SET,
-                "direction": c.get("direction", NOT_SET),
+                "direction": schema.first(c, "direction_keys", NOT_SET),
                 "conjugated": _conjugated(index, c, typed),
             })
         return rows

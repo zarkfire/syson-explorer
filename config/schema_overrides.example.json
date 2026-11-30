@@ -1,0 +1,5 @@
+{
+  "+connector_types": ["MonTypeDeConnecteur"],
+  "connector_end_keys": ["connectorEnd", "relatedFeature"],
+  "+generic_datasets": {"verifications": ["VerificationCaseUsage"]}
+}

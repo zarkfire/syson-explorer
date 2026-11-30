@@ -1,0 +1,134 @@
+{
+  "n_elements": 26,
+  "findings": [
+    {
+      "level": "ok",
+      "message": "4 Part(s) (usages + definitions) trouvee(s)."
+    },
+    {
+      "level": "warning",
+      "message": "2 connecteur(s) : 2 avec >=2 extremites, 1 entierement resolu(s)."
+    },
+    {
+      "level": "info",
+      "message": "1 extremite(s) non resolue(s) : feature ghost introuvable"
+    },
+    {
+      "level": "info",
+      "message": "3 port(s) ; direction non renseignee pour 0."
+    },
+    {
+      "level": "warning",
+      "message": "1 reference(s) vers des elements absents du modele (non resolues) : ReferenceSubsetting.referencedFeature x1."
+    }
+  ],
+  "type_counts": {
+    "ReferenceSubsetting": 4,
+    "PortUsage": 3,
+    "PartUsage": 3,
+    "ReferenceUsage": 3,
+    "OwningMembership": 2,
+    "FeatureTyping": 2,
+    "Feature": 2,
+    "Package": 1,
+    "PortDefinition": 1,
+    "PartDefinition": 1,
+    "FeatureMembership": 1,
+    "ConnectionUsage": 1,
+    "ItemDefinition": 1,
+    "FlowConnectionUsage": 1
+  },
+  "keys_by_type": {
+    "Package": {
+      "declaredName": 1,
+      "ownedRelationship": 1
+    },
+    "OwningMembership": {
+      "ownedRelatedElement": 2,
+      "owningRelatedElement": 1
+    },
+    "PortDefinition": {
+      "declaredName": 1
+    },
+    "PartDefinition": {
+      "declaredName": 1,
+      "ownedRelationship": 1
+    },
+    "FeatureMembership": {
+      "ownedRelatedElement": 1
+    },
+    "PortUsage": {
+      "declaredName": 3,
+      "direction": 2,
+      "ownedRelationship": 1,
+      "isConjugated": 1,
+      "ownedReferenceSubsetting": 1
+    },
+    "FeatureTyping": {
+      "type": 2,
+      "typedFeature": 1
+    },
+    "PartUsage": {
+      "declaredName": 3,
+      "ownedMember": 2,
+      "isReference": 1,
+      "ownedRelationship": 1
+    },
+    "ConnectionUsage": {
+      "declaredName": 1,
+      "connectorEnd": 1,
+      "payloadType": 1
+    },
+    "ItemDefinition": {
+      "declaredName": 1
+    },
+    "ReferenceUsage": {
+      "ownedReferenceSubsetting": 2,
+      "ownedRelationship": 1
+    },
+    "ReferenceSubsetting": {
+      "referencedFeature": 4
+    },
+    "Feature": {
+      "chainingFeature": 2
+    },
+    "FlowConnectionUsage": {
+      "declaredName": 1,
+      "connectorEnd": 1
+    }
+  },
+  "dangling_references": [
+    {
+      "owner_type": "ReferenceSubsetting",
+      "field": "referencedFeature",
+      "count": 1
+    }
+  ],
+  "schema_in_use": {
+    "connector_types": [
+      "ConnectionUsage",
+      "ConnectorAsUsage",
+      "Connector",
+      "InterfaceUsage",
+      "BindingConnectorAsUsage",
+      "FlowConnectionUsage",
+      "SuccessionFlowConnectionUsage",
+      "ItemFlow"
+    ],
+    "connector_end_keys": [
+      "connectorEnd",
+      "relatedFeature"
+    ],
+    "referenced_feature_keys": [
+      "referencedFeature",
+      "subsettedFeature"
+    ],
+    "chaining_keys": [
+      "chainingFeature"
+    ],
+    "part_types": {
+      "PartUsage": "usage",
+      "PartDefinition": "definition"
+    }
+  }
+}

@@ -12,7 +12,8 @@ from api.client import SysonClient
 from config.settings import Settings
 from export.exporters import to_csv_zip, to_excel, to_json
 from models.index import ModelIndex
-from services.extraction import DATASETS, Scope, extract_scope
+from config.logging_setup import setup_logging
+from services.extraction import Scope, available_datasets, extract_scope
 
 
 def main() -> int:
@@ -20,7 +21,7 @@ def main() -> int:
     ap.add_argument("--url")
     ap.add_argument("--project")
     ap.add_argument("--datasets", nargs="+", default=["parts", "ports", "connectors", "exchanges"],
-                    choices=DATASETS)
+                    help="parmi : " + ", ".join(available_datasets()) + " ; ou type:<@type> (ex. type:RequirementUsage)")
     ap.add_argument("--formats", nargs="+", default=["csv", "xlsx", "json"],
                     choices=["csv", "xlsx", "json"])
     ap.add_argument("--scope-kind", default="model", choices=["model", "package", "part"])
@@ -28,6 +29,7 @@ def main() -> int:
     ap.add_argument("--no-descendants", action="store_true")
     ap.add_argument("--out", default="extract_output")
     a = ap.parse_args()
+    setup_logging()
     if a.scope_kind != "model" and not a.scope_id:
         ap.error("--scope-id est requis pour un perimetre package/part")
 

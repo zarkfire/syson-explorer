@@ -101,9 +101,9 @@ def build_exchange_dot(rows: Iterable[dict], ports_by_id: dict[str, dict] | None
     dup = Counter(b.parts.values())
     out = ["digraph G {", f"  rankdir={rankdir}; compound=true; nodesep=0.4; ranksep=0.9;",
            '  node [fontname="Helvetica", fontsize=10]; edge [fontname="Helvetica", fontsize=9];']
-    for pid, label in b.parts.items():
+    for n, (pid, label) in enumerate(b.parts.items()):
         shown = f"{label}\n({pid[:8]})" if dup[label] > 1 else label
-        out.append(f"  subgraph cluster_{abs(hash(pid)) % 10**9} {{")
+        out.append(f"  subgraph cluster_{n} {{")
         out.append(f'    label={_q(shown)}; style="rounded,filled"; fillcolor="{PART_FILL}"; color="#5b7db1";')
         out += [f"    {n}" for n in b.part_nodes[pid]]
         out.append("  }")

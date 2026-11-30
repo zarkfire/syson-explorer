@@ -8,13 +8,10 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 
+from config import schema
 from extractors.base import NOT_SET, register
 from models.index import ModelIndex
 
-CONNECTOR_TYPES = {"ConnectionUsage", "ConnectorAsUsage", "Connector", "InterfaceUsage",
-                   "BindingConnectorAsUsage", "FlowConnectionUsage",
-                   "SuccessionFlowConnectionUsage", "ItemFlow"}
-FLOW_TYPES = {"FlowConnectionUsage", "SuccessionFlowConnectionUsage", "ItemFlow"}
 
 
 @dataclass
@@ -31,15 +28,16 @@ class Endpoint:
 
 
 def _end_refs(index: ModelIndex, conn: dict) -> list[str]:
-    ids = index.ref_ids(conn.get("connectorEnd")) or index.ref_ids(conn.get("relatedFeature"))
-    if not ids:
-        ids = index.ref_ids(conn.get("sourceFeature")) + index.ref_ids(conn.get("targetFeature"))
-    return ids
+    for key in schema.get("connector_end_keys"):
+        ids = index.ref_ids(conn.get(key))
+        if ids:
+            return ids
+    return [i for k in schema.get("connector_source_target_keys") for i in index.ref_ids(conn.get(k))]
 
 
 def _referenced_feature(index: ModelIndex, end: dict) -> tuple[str | None, str]:
     cand: list[str] = []
-    for key in ("ownedReferenceSubsetting", "referenceSubsetting"):
+    for key in schema.get("reference_subsetting_keys"):
         cand += index.ref_ids(end.get(key))
     for rid in index.ref_ids(end.get("ownedRelationship")):
         r = index.by_id.get(rid)
@@ -48,21 +46,25 @@ def _referenced_feature(index: ModelIndex, end: dict) -> tuple[str | None, str]:
     for rid in cand:
         r = index.by_id.get(rid)
         if r:
-            t = index.ref_ids(r.get("referencedFeature") or r.get("subsettedFeature"))
-            if t:
-                return t[0], ""
-    direct = index.ref_ids(end.get("referencedFeature"))
-    if direct:
-        return direct[0], ""
+            for k in schema.get("referenced_feature_keys"):
+                t = index.ref_ids(r.get(k))
+                if t:
+                    return t[0], ""
+    for k in schema.get("referenced_feature_keys"):
+        direct = index.ref_ids(end.get(k))
+        if direct:
+            return direct[0], ""
     return None, "aucune reference (ReferenceSubsetting) trouvee sur l'extremite"
 
 
 def _chain(index: ModelIndex, feat: dict) -> list[str]:
-    ids = index.ref_ids(feat.get("chainingFeature"))
-    for rid in index.ref_ids(feat.get("ownedRelationship")) + index.ref_ids(feat.get("ownedFeatureChaining")):
-        r = index.by_id.get(rid)
-        if r and r.get("@type") == "FeatureChaining":
-            ids += index.ref_ids(r.get("chainingFeature"))
+    ck = schema.get("chaining_keys")
+    ids = [i for k in ck for i in index.ref_ids(feat.get(k))]
+    for key in schema.get("chaining_container_keys"):
+        for rid in index.ref_ids(feat.get(key)):
+            r = index.by_id.get(rid)
+            if r and r.get("@type") == "FeatureChaining":
+                ids += [i for k in ck for i in index.ref_ids(r.get(k))]
     return ids
 
 
@@ -105,13 +107,14 @@ class ConnectorExtractor:
 
     def extract(self, index: ModelIndex) -> list[dict]:
         rows = []
+        ctypes, ftypes = set(schema.get("connector_types")), set(schema.get("flow_types"))
         for conn in index.elements:
-            if conn.get("@type") not in CONNECTOR_TYPES:
+            if conn.get("@type") not in ctypes:
                 continue
             ends = _end_refs(index, conn)
             eps = [resolve_endpoint(index, e) for e in ends]
             row = {"id": conn["@id"], "name": index.name(conn) or NOT_SET, "@type": conn["@type"],
-                   "directed": conn["@type"] in FLOW_TYPES, "n_ends": len(ends),
+                   "directed": conn["@type"] in ftypes, "n_ends": len(ends),
                    "item": _item(index, conn)}
             for label, ep in zip(("source", "target"), eps[:2]):
                 for k, v in ep.to_dict().items():
@@ -125,7 +128,7 @@ class ConnectorExtractor:
 
 
 def _item(index: ModelIndex, conn: dict) -> str:
-    for key in ("payloadType", "itemType", "payload", "flowItemType"):
+    for key in schema.get("item_keys"):
         ids = index.resolve_all(conn.get(key))
         if ids:
             return "; ".join(index.name(t) or f"{i} (non resolu)" for i, t in ids)

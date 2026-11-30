@@ -8,8 +8,28 @@ from typing import Any
 
 import pandas as pd
 
+import re
+
 _LABELS = {"parts": "Parts", "ports": "Ports", "connectors": "Connecteurs",
            "exchanges": "Echanges", "packages": "Packages"}
+
+
+def safe_name(name: str, maxlen: int = 100) -> str:
+    """Nom utilisable comme fichier Windows / feuille Excel (pas de : \\ / ? * [ ])."""
+    return re.sub(r'[:\\/?*\[\]<>|"]', "_", name)[:maxlen]
+
+
+def _unique(names: list[str]) -> list[str]:
+    seen: dict[str, int] = {}
+    out = []
+    for n in names:
+        base, k = n, seen.get(n, 0)
+        while n in seen and k:
+            n = f"{base[:28]}_{k + 1}"
+            k += 1
+        seen[n] = seen.get(n, 0) + 1
+        out.append(n)
+    return out
 
 
 def _flat(v: Any) -> Any:
@@ -35,7 +55,7 @@ def to_csv_zip(data: dict[str, list[dict]]) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for name, rows in data.items():
-            z.writestr(f"{name}.csv", to_csv(rows))
+            z.writestr(f"{safe_name(name)}.csv", to_csv(rows))
     return buf.getvalue()
 
 
@@ -53,9 +73,12 @@ def to_excel(payload: dict) -> bytes:
                  for k, v in meta.items()]
     with pd.ExcelWriter(buf, engine="openpyxl") as xw:
         pd.DataFrame(meta_rows).to_excel(xw, sheet_name="Metadonnees", index=False)
-        for name, rows in payload["data"].items():
+        names = list(payload["data"])
+        sheets = _unique([safe_name(_LABELS.get(n, n), 31) for n in names])
+        for name, sheet in zip(names, sheets):
+            rows = payload["data"][name]
             df = to_frame(rows) if rows else pd.DataFrame({"info": ["aucune donnee"]})
-            df.to_excel(xw, sheet_name=_LABELS.get(name, name)[:31], index=False)
+            df.to_excel(xw, sheet_name=sheet, index=False)
         head_fill = PatternFill("solid", fgColor="DCE6F5")
         for ws in xw.book.worksheets:
             for c in ws[1]:

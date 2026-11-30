@@ -8,22 +8,25 @@ import streamlit as st
 from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 from api.errors import SysonError
+from config.logging_setup import setup_logging
 from config.settings import Settings
 from models.element import Element, type_counts
 from ui.analysis import render_exchanges, render_parts
 from ui.compat import show_df
+from ui.diagnostic import render_diagnostic
 from ui.extraction import render_extraction
 from ui.connection import connection_form
 
 if get_script_run_ctx() is None:
     raise SystemExit("Cette application se lance avec :  streamlit run app.py")
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+setup_logging()
 st.set_page_config(page_title="Explorateur SysML v2", layout="wide")
 st.title("Explorateur SysML v2 - SysON")
 
-tab_conn, tab_explore, tab_parts, tab_ex, tab_extract = st.tabs(
-    ["1. Connexion", "2. Exploration", "3. Analyse des Parts", "4. Echanges", "5. Extraction"])
+tab_conn, tab_explore, tab_parts, tab_ex, tab_extract, tab_diag = st.tabs(
+    ["1. Connexion", "2. Exploration", "3. Analyse des Parts", "4. Echanges", "5. Extraction",
+     "6. Diagnostic"])
 
 with tab_conn:
     client = connection_form(Settings.from_env())
@@ -97,3 +100,7 @@ with tab_ex:
 with tab_extract:
     if (ctx := _needs_project()):
         render_extraction(*ctx, st.session_state.get("project_name", ""))
+
+with tab_diag:
+    if (ctx := _needs_project()):
+        render_diagnostic(*ctx)
