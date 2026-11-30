@@ -1,0 +1,169 @@
+{
+  "metadata": {
+    "generated_at": "2026-11-30T23:29:06+00:00",
+    "tool_version": "0.5",
+    "project_id": "demo",
+    "project_name": "Demo (synthetique)",
+    "scope": "modele complet",
+    "counts": {
+      "parts": 4,
+      "ports": 3,
+      "connectors": 2,
+      "exchanges": 1
+    },
+    "unresolved_connectors": 1,
+    "note": "Les valeurs 'non renseigne' / 'non resolu' signalent une information absente du modele ou non resolue ; elles ne sont jamais deduites."
+  },
+  "data": {
+    "parts": [
+      {
+        "id": "sensorDef",
+        "name": "Sensor",
+        "@type": "PartDefinition",
+        "kind": "definition",
+        "is_reference": "",
+        "owner_id": null,
+        "owner_name": null,
+        "path": "Sensor",
+        "typed_by": "non renseigne",
+        "typed_by_ids": [],
+        "children": ""
+      },
+      {
+        "id": "sys",
+        "name": "system",
+        "@type": "PartUsage",
+        "kind": "usage",
+        "is_reference": "non renseigne",
+        "owner_id": "pkg",
+        "owner_name": "Demo",
+        "path": "Demo::system",
+        "typed_by": "non renseigne",
+        "typed_by_ids": [],
+        "children": "sensor1; ctrl"
+      },
+      {
+        "id": "sensor1",
+        "name": "sensor1",
+        "@type": "PartUsage",
+        "kind": "usage",
+        "is_reference": false,
+        "owner_id": "sys",
+        "owner_name": "system",
+        "path": "Demo::system::sensor1",
+        "typed_by": "Sensor",
+        "typed_by_ids": [
+          "sensorDef"
+        ],
+        "children": ""
+      },
+      {
+        "id": "ctrl",
+        "name": "ctrl",
+        "@type": "PartUsage",
+        "kind": "usage",
+        "is_reference": "non renseigne",
+        "owner_id": "sys",
+        "owner_name": "system",
+        "path": "Demo::system::ctrl",
+        "typed_by": "non renseigne",
+        "typed_by_ids": [],
+        "children": ""
+      }
+    ],
+    "ports": [
+      {
+        "id": "dataOut",
+        "name": "dataOut",
+        "@type": "PortUsage",
+        "owner_id": "sensorDef",
+        "origin": "own",
+        "port_type": "DataPort",
+        "direction": "out",
+        "conjugated": "non renseigne",
+        "owner_name": "Sensor"
+      },
+      {
+        "id": "dataOut",
+        "name": "dataOut",
+        "@type": "PortUsage",
+        "owner_id": "sensor1",
+        "origin": "definition:Sensor",
+        "port_type": "DataPort",
+        "direction": "out",
+        "conjugated": "non renseigne",
+        "owner_name": "sensor1"
+      },
+      {
+        "id": "dataIn",
+        "name": "dataIn",
+        "@type": "PortUsage",
+        "owner_id": "ctrl",
+        "origin": "own",
+        "port_type": "non renseigne",
+        "direction": "in",
+        "conjugated": true,
+        "owner_name": "ctrl"
+      }
+    ],
+    "connectors": [
+      {
+        "id": "c1",
+        "name": "c1",
+        "@type": "ConnectionUsage",
+        "directed": false,
+        "n_ends": 2,
+        "item": "Temperature",
+        "source_part_id": "sensor1",
+        "source_part_name": "sensor1",
+        "source_port_id": "dataOut",
+        "source_port_name": "dataOut",
+        "source_resolved": true,
+        "source_note": "",
+        "target_part_id": "ctrl",
+        "target_part_name": "ctrl",
+        "target_port_id": "dataIn",
+        "target_port_name": "dataIn",
+        "target_resolved": true,
+        "target_note": ""
+      },
+      {
+        "id": "c2",
+        "name": "c2",
+        "@type": "FlowConnectionUsage",
+        "directed": true,
+        "n_ends": 2,
+        "item": "non renseigne",
+        "source_part_id": "ctrl",
+        "source_part_name": "ctrl",
+        "source_port_id": "dataIn",
+        "source_port_name": "dataIn",
+        "source_resolved": true,
+        "source_note": "",
+        "target_part_id": null,
+        "target_part_name": null,
+        "target_port_id": null,
+        "target_port_name": null,
+        "target_resolved": false,
+        "target_note": "feature ghost introuvable"
+      }
+    ],
+    "exchanges": [
+      {
+        "id": "c1",
+        "name": "c1",
+        "@type": "ConnectionUsage",
+        "directed": false,
+        "item": "Temperature",
+        "source_part_name": "sensor1",
+        "source_port_name": "dataOut",
+        "target_part_name": "ctrl",
+        "target_port_name": "dataIn",
+        "source_part_id": "sensor1",
+        "source_port_id": "dataOut",
+        "target_part_id": "ctrl",
+        "target_port_id": "dataIn"
+      }
+    ]
+  }
+}

@@ -1,43 +1,73 @@
 # Explorateur SysML v2 pour SysON
 
-Etape 4 : connexion + exploration + extraction (Parts, Ports, Connectors, echanges) + diagrammes.
+Application Streamlit en lecture seule : se connecte a l'API REST SysML v2 de SysON,
+explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise et les exporte.
 
-**Statut de validation** : les extracteurs sont testes sur un modele *synthetique*
-(`tests/fixtures/sample_model_synthetic.json`), pas encore sur un export reel de SysON.
-Les noms de champs (chainingFeature, referencedFeature, connectorEnd...) viennent du
-metamodele SysML v2 : a valider avec `probe_output/` puis ajuster dans `extractors/`.
+> **Statut de validation** : tout est teste sur un modele *synthetique*
+> (`tests/fixtures/sample_model_synthetic.json`), pas sur un export reel de SysON.
+> Les noms de champs (`connectorEnd`, `referencedFeature`, `chainingFeature`...) viennent du
+> metamodele SysML v2. Valide-les avec `probe_api.py`, puis ajuste `extractors/connectors.py`
+> et `models/index.py` si besoin.
 
-## Installation
-    python -m venv .venv && source .venv/bin/activate   # Windows : .venv\Scripts\activate
+## Installation (Python 3.11+)
+    python -m venv .venv
+    source .venv/bin/activate          # Windows : .venv\Scripts\activate
     pip install -r requirements.txt
-    cp .env.example .env    # adapter l'URL de SysON
+    cp .env.example .env               # Windows : copy .env.example .env  puis editer l'URL
 
-## 1. Sonder l'API (a faire en premier)
-    python probe_api.py
-Genere `probe_output/` (projets, commits, comptage des @type, echantillons bruts).
-C'est ce dossier qui permet de valider les champs des Ports/Connectors a l'etape 3.
+## Utilisation
+1. **Sonder l'API** (a faire en premier) : `python probe_api.py` -> dossier `probe_output/`
+   (projets, commits, comptage des `@type`, echantillons bruts).
+2. **Lancer l'interface** : `streamlit run app.py`   (pas `python app.py`).
+3. **Extraction en ligne de commande** :
+   `python extract_cli.py --formats csv xlsx json --datasets parts ports connectors exchanges`
+   (perimetre : `--scope-kind package|part --scope-id <id>`).
 
-## 2. Lancer l'interface
-    streamlit run app.py
+## Pages
+| Onglet | Contenu |
+|---|---|
+| 1. Connexion | URL, authentification (aucune / bearer / basic), timeout, SSL, statut |
+| 2. Exploration | projet, repartition des `@type`, recherche nom/type/id, JSON brut |
+| 3. Analyse des Parts | Parts (usage/definition), ports (propres et herites), connecteurs |
+| 4. Echanges | entre deux Parts, voisinage d'une Part, vue d'ensemble ; filtres ; diagramme ; export `.dot` |
+| 5. Extraction | donnees au choix, perimetre modele/package/Part, export CSV (zip), Excel, JSON |
 
-## Extraction en ligne de commande
-    python extract_cli.py            # ecrit extract_output/parts.csv, ports.csv, connectors.csv
+## Architecture
+    app.py            point d'entree Streamlit
+    api/              SysonClient (HTTP, cache, pagination Link, erreurs explicites)
+    models/           ModelIndex : index des elements, resolution des references, hierarchie
+    extractors/       parts, ports, connectors, packages (registre extensible : @register)
+    services/         exchanges (entre Parts), extraction (perimetres + metadonnees)
+    visualization/    generation DOT (Graphviz)
+    export/           CSV / Excel / JSON
+    ui/               composants Streamlit
+    config/           parametres (.env)
+    tests/            27+ tests (fixture synthetique)
 
-Onglets : 3 = Parts (ports, connecteurs), 4 = echanges. L'onglet 4 propose trois vues
-(entre deux Parts, voisinage d'une Part, vue d'ensemble), des filtres (type, nom), un diagramme
-Part > Port > Connecteur > Port > Part, l'export .dot et la navigation vers les proprietes.
-Le rendu utilise st.graphviz_chart : aucun binaire Graphviz a installer.
-Les extremites non resolues sont signalees (colonnes *_note), jamais devinees.
+**Ajouter un extracteur** (Interfaces, Requirements, Actions, States...) : creer
+`extractors/<nom>.py` avec une classe decoree `@register` (attribut `key`, methode
+`extract(index) -> list[dict]`), puis ajouter sa cle dans `services/extraction.py::DATASETS`.
 
-## Lancer l'interface : toujours `streamlit run app.py` (pas `python app.py`).
+## Principes de fiabilite
+- Aucune relation ni valeur inventee : `non renseigne` (absent du modele) et `non resolu`
+  (reference introuvable) sont affiches explicitement, et comptes dans les metadonnees d'export.
+- Definition et usage sont distingues (`kind`), de meme que les usages de reference (`is_reference`).
+- Les Memberships et autres relations sont transparents pour la hierarchie.
+- Endpoints limites a ceux documentes par SysON ; pagination : `Link rel="next"` suivi si present,
+  `SYSON_PAGE_SIZE` vide par defaut.
 
-## Tests
-    pytest
+## Limites connues
+- Authentification et pagination reelles de ton instance non verifiees.
+- Connecteurs a plus de 2 extremites : seules les 2 premieres sont exploitees (signale dans `note`).
+- Pas de nœuds cliquables dans le diagramme (limite de Streamlit) : navigation via un menu.
+- Pas d'edition de modele (lecture seule par conception).
 
-## Endpoints utilises (documentation SysON, cookbook)
-GET /api/rest/projects ; /projects/{pid}/commits ; /projects/{pid}/commits/{cid}/elements ;
-/projects/{pid}/commits/{cid}/elements/{eid}. Swagger de ton instance : /swagger-ui/index.html.
+## Depannage
+- `Cette application se lance avec : streamlit run app.py` : lancer via `streamlit run`.
+- `HTTP 404` : endpoint absent de ta version ; consulter `/swagger-ui/index.html`.
+- Beaucoup de « connecteurs non resolus » : envoyer `probe_output/` pour ajuster les extracteurs.
+- Tests : `pytest`.
 
-## Points a verifier sur ton instance
-Authentification, pagination (Link rel=next suivi si present ; `SYSON_PAGE_SIZE` vide par defaut),
-presence de /roots.
+## Exemples fournis
+`examples/sample_model.sysml` (modele a importer), `examples/api_requests.md`,
+`examples/extracted_sample/` (CSV, JSON, Excel produits sur le modele synthetique).

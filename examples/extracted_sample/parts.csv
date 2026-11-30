@@ -1,0 +1,5 @@
+﻿id,name,@type,kind,is_reference,owner_id,owner_name,path,typed_by,typed_by_ids,children
+sensorDef,Sensor,PartDefinition,definition,,,,Sensor,non renseigne,,
+sys,system,PartUsage,usage,non renseigne,pkg,Demo,Demo::system,non renseigne,,sensor1; ctrl
+sensor1,sensor1,PartUsage,usage,False,sys,system,Demo::system::sensor1,Sensor,sensorDef,
+ctrl,ctrl,PartUsage,usage,non renseigne,sys,system,Demo::system::ctrl,non renseigne,,

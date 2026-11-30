@@ -1,0 +1,2 @@
+﻿id,name,@type,directed,item,source_part_name,source_port_name,target_part_name,target_port_name,source_part_id,source_port_id,target_part_id,target_port_id
+c1,c1,ConnectionUsage,False,Temperature,sensor1,dataOut,ctrl,dataIn,sensor1,dataOut,ctrl,dataIn

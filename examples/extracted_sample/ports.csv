@@ -1,0 +1,4 @@
+﻿id,name,@type,owner_id,origin,port_type,direction,conjugated,owner_name
+dataOut,dataOut,PortUsage,sensorDef,own,DataPort,out,non renseigne,Sensor
+dataOut,dataOut,PortUsage,sensor1,definition:Sensor,DataPort,out,non renseigne,sensor1
+dataIn,dataIn,PortUsage,ctrl,own,non renseigne,in,True,ctrl

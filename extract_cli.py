@@ -1,36 +1,57 @@
-"""Extraction en ligne de commande : parts, ports, connecteurs -> CSV dans ./extract_output."""
+"""Extraction en ligne de commande.
+
+  python extract_cli.py --formats csv xlsx json --datasets parts ports connectors exchanges
+  python extract_cli.py --scope-kind part --scope-id <id-element>
+"""
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-import pandas as pd
-
-import extractors.connectors, extractors.parts, extractors.ports  # noqa: F401  (enregistrement)
 from api.client import SysonClient
 from config.settings import Settings
-from extractors.base import REGISTRY
+from export.exporters import to_csv_zip, to_excel, to_json
 from models.index import ModelIndex
+from services.extraction import DATASETS, Scope, extract_scope
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url")
     ap.add_argument("--project")
+    ap.add_argument("--datasets", nargs="+", default=["parts", "ports", "connectors", "exchanges"],
+                    choices=DATASETS)
+    ap.add_argument("--formats", nargs="+", default=["csv", "xlsx", "json"],
+                    choices=["csv", "xlsx", "json"])
+    ap.add_argument("--scope-kind", default="model", choices=["model", "package", "part"])
+    ap.add_argument("--scope-id")
+    ap.add_argument("--no-descendants", action="store_true")
     ap.add_argument("--out", default="extract_output")
     a = ap.parse_args()
+    if a.scope_kind != "model" and not a.scope_id:
+        ap.error("--scope-id est requis pour un perimetre package/part")
+
     s = Settings.from_env()
     if a.url:
         s.base_url = a.url
     c = SysonClient(s)
-    pid = a.project or c.list_projects()[0]["@id"]
-    idx = ModelIndex(c.list_elements(pid))
+    projects = c.list_projects()
+    proj = next((p for p in projects if p["@id"] == a.project), projects[0]) if projects else None
+    if proj is None:
+        print("Aucun projet.")
+        return 1
+    idx = ModelIndex(c.list_elements(proj["@id"]))
+    payload = extract_scope(idx, a.datasets, Scope(a.scope_kind, a.scope_id, not a.no_descendants),
+                            proj["@id"], proj.get("name") or proj.get("declaredName") or "")
     out = Path(a.out)
     out.mkdir(exist_ok=True)
-    for key, ex in REGISTRY.items():
-        rows = ex.extract(idx)
-        pd.DataFrame(rows).to_csv(out / f"{key}.csv", index=False, encoding="utf-8-sig")
-        print(f"{key}: {len(rows)} ligne(s)")
+    if "csv" in a.formats:
+        (out / "extraction_csv.zip").write_bytes(to_csv_zip(payload["data"]))
+    if "xlsx" in a.formats:
+        (out / "extraction.xlsx").write_bytes(to_excel(payload))
+    if "json" in a.formats:
+        (out / "extraction.json").write_bytes(to_json(payload))
+    print(payload["metadata"]["scope"], payload["metadata"]["counts"])
     return 0
 
 
