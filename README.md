@@ -3,11 +3,6 @@
 Application Streamlit en lecture seule : se connecte a l'API REST SysML v2 de SysON,
 explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise et les exporte.
 
-> **Statut de validation** : tout est teste sur un modele *synthetique*
-> (`tests/fixtures/sample_model_synthetic.json`), pas sur un export reel de SysON.
-> Les noms de champs (`connectorEnd`, `referencedFeature`, `chainingFeature`...) viennent du
-> metamodele SysML v2. Valide-les avec `probe_api.py`, puis ajuste `extractors/connectors.py`
-> et `models/index.py` si besoin.
 
 ## Installation (Python 3.11+)
     python -m venv .venv
