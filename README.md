@@ -1,6 +1,6 @@
 # Explorateur SysML v2 pour SysON
 
-Etape 3 : connexion + exploration + extraction des Parts, Ports, Connectors et echanges.
+Etape 4 : connexion + exploration + extraction (Parts, Ports, Connectors, echanges) + diagrammes.
 
 **Statut de validation** : les extracteurs sont testes sur un modele *synthetique*
 (`tests/fixtures/sample_model_synthetic.json`), pas encore sur un export reel de SysON.
@@ -23,7 +23,10 @@ C'est ce dossier qui permet de valider les champs des Ports/Connectors a l'etape
 ## Extraction en ligne de commande
     python extract_cli.py            # ecrit extract_output/parts.csv, ports.csv, connectors.csv
 
-Onglets : 3 = Parts (ports, connecteurs), 4 = echanges entre deux Parts.
+Onglets : 3 = Parts (ports, connecteurs), 4 = echanges. L'onglet 4 propose trois vues
+(entre deux Parts, voisinage d'une Part, vue d'ensemble), des filtres (type, nom), un diagramme
+Part > Port > Connecteur > Port > Part, l'export .dot et la navigation vers les proprietes.
+Le rendu utilise st.graphviz_chart : aucun binaire Graphviz a installer.
 Les extremites non resolues sont signalees (colonnes *_note), jamais devinees.
 
 ## Lancer l'interface : toujours `streamlit run app.py` (pas `python app.py`).

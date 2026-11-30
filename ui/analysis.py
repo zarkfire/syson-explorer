@@ -10,6 +10,7 @@ from extractors.parts import PartExtractor
 from extractors.ports import PortExtractor
 from models.index import ModelIndex
 from ui.compat import show_df
+from visualization.graph import build_exchange_dot, build_overview_dot
 from services.exchanges import connectors_of_part, exchanges_between
 
 CONN_COLS = ["name", "@type", "source_part_name", "source_port_name", "target_part_name",
@@ -76,15 +77,53 @@ def render_exchanges(client, project_id: str) -> None:
         st.info("Il faut au moins deux PartUsage.")
         return
     labels = {p["path"]: p["id"] for p in parts}
-    c1, c2 = st.columns(2)
-    a = labels[c1.selectbox("Part source", list(labels), key="ex_a")]
-    b = labels[c2.selectbox("Part destination", list(labels), index=1, key="ex_b")]
+    ports_by_id = {p["id"]: p for p in PortExtractor().extract(idx)}
+
+    mode = st.radio("Vue", ["Entre deux Parts", "Voisinage d'une Part", "Vue d'ensemble"],
+                    horizontal=True)
     inc = st.checkbox("Inclure les sous-parts", True, key="ex_inc")
-    rows = exchanges_between(idx, a, b, inc)
-    if not rows:
-        st.info("Aucun echange direct entre ces deux Parts.")
+    if mode == "Entre deux Parts":
+        c1, c2 = st.columns(2)
+        a = labels[c1.selectbox("Part source", list(labels), key="ex_a")]
+        b = labels[c2.selectbox("Part destination", list(labels), index=1, key="ex_b")]
+        rows = exchanges_between(idx, a, b, inc)
+    elif mode == "Voisinage d'une Part":
+        a = labels[st.selectbox("Part", list(labels), key="ex_n")]
+        rows = connectors_of_part(idx, a, inc)
     else:
-        show_df(_df(rows, ["orientation"] + CONN_COLS))
+        rows = ConnectorExtractor().extract(idx)
+
+    # Filtres
+    f1, f2 = st.columns(2)
+    kinds = sorted({r["@type"] for r in rows})
+    chosen = f1.multiselect("Type de connecteur", kinds, default=kinds)
+    q = f2.text_input("Filtrer par nom de connecteur ou de port", key="ex_q").strip().lower()
+    rows = [r for r in rows if r["@type"] in chosen and (not q or q in " ".join(
+        str(r.get(k) or "") for k in ("name", "source_port_name", "target_port_name",
+                                       "source_part_name", "target_part_name")).lower())]
+
+    if not rows:
+        st.info("Aucun echange pour cette selection.")
+    else:
+        show_df(_df(rows, ["orientation"] + CONN_COLS if mode == "Entre deux Parts" else CONN_COLS))
+        o1, o2, o3 = st.columns(3)
+        as_node = o1.checkbox("Connecteur en noeud", True)
+        rankdir = o2.selectbox("Sens du graphe", ["LR", "TB"])
+        if mode == "Vue d'ensemble":
+            st.graphviz_chart(build_overview_dot(rows, rankdir))
+        else:
+            dot, registry = build_exchange_dot(rows, ports_by_id, as_node, rankdir)
+            st.graphviz_chart(dot)
+            o3.download_button("Telecharger le .dot", dot, "echanges.dot", "text/plain")
+            st.caption("Trait plein avec fleche = flux oriente (FlowConnection/ItemFlow) ; "
+                       "sans fleche = connexion non orientee ; pointilles rouges = extremite non resolue ; "
+                       "[in]/[out] = direction du port si definie, ~ = port conjugue.")
+            with st.expander("Naviguer vers les proprietes d'un element du diagramme"):
+                names = {f"{idx.name(idx.by_id.get(eid)) or '?'}  ({idx.by_id.get(eid, {}).get('@type')})  "
+                         f"[{eid}]": eid for eid in dict.fromkeys(registry.values())}
+                pick = st.selectbox("Element", list(names), key="ex_pick")
+                st.json(idx.by_id.get(names[pick], {}))
+
     all_c = ConnectorExtractor().extract(idx)
     unresolved = [r for r in all_c if not (r.get("source_resolved") and r.get("target_resolved"))]
     if unresolved:
