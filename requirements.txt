@@ -1,0 +1,8 @@
+streamlit>=1.40
+requests>=2.32
+pydantic>=2.7
+pandas>=2.2
+openpyxl>=3.1
+python-dotenv>=1.0
+pytest>=8.0
+responses>=0.25

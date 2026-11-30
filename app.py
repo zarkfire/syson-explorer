@@ -1,0 +1,92 @@
+"""Point d'entree Streamlit : streamlit run app.py  (etape 2 : connexion + exploration de base)."""
+from __future__ import annotations
+
+import logging
+
+import pandas as pd
+import streamlit as st
+from streamlit.runtime.scriptrunner import get_script_run_ctx
+
+from api.errors import SysonError
+from config.settings import Settings
+from models.element import Element, type_counts
+from ui.analysis import render_exchanges, render_parts
+from ui.compat import show_df
+from ui.connection import connection_form
+
+if get_script_run_ctx() is None:
+    raise SystemExit("Cette application se lance avec :  streamlit run app.py")
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+st.set_page_config(page_title="Explorateur SysML v2", layout="wide")
+st.title("Explorateur SysML v2 - SysON")
+
+tab_conn, tab_explore, tab_parts, tab_ex = st.tabs(
+    ["1. Connexion", "2. Exploration", "3. Analyse des Parts", "4. Echanges"])
+
+with tab_conn:
+    client = connection_form(Settings.from_env())
+
+def render_explore():
+    client = st.session_state.get("client")
+    if client is None:
+        st.info("Connecte-toi d'abord a une instance SysON.")
+        return
+    try:
+        projects = client.list_projects()
+        if not projects:
+            st.warning("Aucun projet sur cette instance.")
+            return
+        labels = {f"{p.get('name') or p.get('declaredName') or '(sans nom)'}  [{p['@id']}]": p["@id"]
+                  for p in projects}
+        choice = st.selectbox("Projet", list(labels))
+        pid = labels[choice]
+        st.session_state["project_id"] = pid
+        if st.button("Rafraichir les donnees"):
+            client.clear_cache()
+        elements = client.list_elements(pid)
+    except SysonError as e:
+        st.error(str(e))
+        return
+
+    st.caption(f"{len(elements)} element(s) - commit unique (id = id du projet, selon la doc SysON)")
+    counts = type_counts(elements)
+    c1, c2 = st.columns([1, 2])
+    show_df(pd.DataFrame(counts.most_common(), columns=["@type", "nombre"]), c1)
+    q = c2.text_input("Recherche (nom, type ou id)")
+    rows = []
+    for raw in elements:
+        try:
+            e = Element.model_validate(raw)
+            rows.append({"nom": e.label, "@type": e.type, "@id": e.id})
+        except Exception:  # element sans @type/@id : on le signale au lieu de l'ignorer
+            rows.append({"nom": "(element non conforme)", "@type": "?", "@id": str(raw)[:60]})
+    df = pd.DataFrame(rows)
+    if q:
+        mask = df.apply(lambda c: c.astype(str).str.contains(q, case=False, regex=False)).any(axis=1)
+        df = df[mask]
+    show_df(df)
+    sel = st.selectbox("Voir le JSON brut d'un element", [""] + df["@id"].tolist()[:500])
+    if sel:
+        st.json(next((r for r in elements if r.get("@id") == sel), {}))
+
+
+with tab_explore:
+    render_explore()
+
+
+def _needs_project() -> tuple | None:
+    client, pid = st.session_state.get("client"), st.session_state.get("project_id")
+    if client is None or pid is None:
+        st.info("Connecte-toi puis choisis un projet dans l'onglet Exploration.")
+        return None
+    return client, pid
+
+
+with tab_parts:
+    if (ctx := _needs_project()):
+        render_parts(*ctx)
+
+with tab_ex:
+    if (ctx := _needs_project()):
+        render_exchanges(*ctx)

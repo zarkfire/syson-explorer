@@ -1,0 +1,252 @@
+[
+ {
+  "@id": "pkg",
+  "@type": "Package",
+  "declaredName": "Demo",
+  "ownedRelationship": [
+   {
+    "@id": "m_pdef"
+   },
+   {
+    "@id": "m_sys"
+   }
+  ]
+ },
+ {
+  "@id": "m_pdef",
+  "@type": "OwningMembership",
+  "ownedRelatedElement": [
+   {
+    "@id": "dpt"
+   }
+  ],
+  "owningRelatedElement": {
+   "@id": "pkg"
+  }
+ },
+ {
+  "@id": "dpt",
+  "@type": "PortDefinition",
+  "declaredName": "DataPort"
+ },
+ {
+  "@id": "m_sys",
+  "@type": "OwningMembership",
+  "ownedRelatedElement": [
+   {
+    "@id": "sys"
+   }
+  ]
+ },
+ {
+  "@id": "sensorDef",
+  "@type": "PartDefinition",
+  "declaredName": "Sensor",
+  "ownedRelationship": [
+   {
+    "@id": "m_do"
+   }
+  ]
+ },
+ {
+  "@id": "m_do",
+  "@type": "FeatureMembership",
+  "ownedRelatedElement": [
+   {
+    "@id": "dataOut"
+   }
+  ]
+ },
+ {
+  "@id": "dataOut",
+  "@type": "PortUsage",
+  "declaredName": "dataOut",
+  "direction": "out",
+  "ownedRelationship": [
+   {
+    "@id": "t_do"
+   }
+  ]
+ },
+ {
+  "@id": "t_do",
+  "@type": "FeatureTyping",
+  "type": {
+   "@id": "dpt"
+  },
+  "typedFeature": {
+   "@id": "dataOut"
+  }
+ },
+ {
+  "@id": "sys",
+  "@type": "PartUsage",
+  "declaredName": "system",
+  "ownedMember": [
+   {
+    "@id": "sensor1"
+   },
+   {
+    "@id": "ctrl"
+   },
+   {
+    "@id": "c1"
+   },
+   {
+    "@id": "c2"
+   }
+  ]
+ },
+ {
+  "@id": "sensor1",
+  "@type": "PartUsage",
+  "declaredName": "sensor1",
+  "isReference": false,
+  "ownedRelationship": [
+   {
+    "@id": "t_s1"
+   }
+  ]
+ },
+ {
+  "@id": "t_s1",
+  "@type": "FeatureTyping",
+  "type": {
+   "@id": "sensorDef"
+  }
+ },
+ {
+  "@id": "ctrl",
+  "@type": "PartUsage",
+  "declaredName": "ctrl",
+  "ownedMember": [
+   {
+    "@id": "dataIn"
+   }
+  ]
+ },
+ {
+  "@id": "dataIn",
+  "@type": "PortUsage",
+  "declaredName": "dataIn",
+  "direction": "in",
+  "isConjugated": true
+ },
+ {
+  "@id": "c1",
+  "@type": "ConnectionUsage",
+  "declaredName": "c1",
+  "connectorEnd": [
+   {
+    "@id": "c1e1"
+   },
+   {
+    "@id": "c1e2"
+   }
+  ],
+  "payloadType": {
+   "@id": "itemTemp"
+  }
+ },
+ {
+  "@id": "itemTemp",
+  "@type": "ItemDefinition",
+  "declaredName": "Temperature"
+ },
+ {
+  "@id": "c1e1",
+  "@type": "ReferenceUsage",
+  "ownedRelationship": [
+   {
+    "@id": "rs1"
+   }
+  ]
+ },
+ {
+  "@id": "rs1",
+  "@type": "ReferenceSubsetting",
+  "referencedFeature": {
+   "@id": "f1"
+  }
+ },
+ {
+  "@id": "f1",
+  "@type": "Feature",
+  "chainingFeature": [
+   {
+    "@id": "sensor1"
+   },
+   {
+    "@id": "dataOut"
+   }
+  ]
+ },
+ {
+  "@id": "c1e2",
+  "@type": "ReferenceUsage",
+  "ownedReferenceSubsetting": {
+   "@id": "rs2"
+  }
+ },
+ {
+  "@id": "rs2",
+  "@type": "ReferenceSubsetting",
+  "referencedFeature": {
+   "@id": "f2"
+  }
+ },
+ {
+  "@id": "f2",
+  "@type": "Feature",
+  "chainingFeature": [
+   {
+    "@id": "ctrl"
+   },
+   {
+    "@id": "dataIn"
+   }
+  ]
+ },
+ {
+  "@id": "c2",
+  "@type": "FlowConnectionUsage",
+  "declaredName": "c2",
+  "connectorEnd": [
+   {
+    "@id": "c2e1"
+   },
+   {
+    "@id": "c2e2"
+   }
+  ]
+ },
+ {
+  "@id": "c2e1",
+  "@type": "PortUsage",
+  "declaredName": "dataIn_ref",
+  "ownedReferenceSubsetting": {
+   "@id": "rs3"
+  }
+ },
+ {
+  "@id": "rs3",
+  "@type": "ReferenceSubsetting",
+  "referencedFeature": {
+   "@id": "dataIn"
+  }
+ },
+ {
+  "@id": "c2e2",
+  "@type": "ReferenceUsage",
+  "ownedReferenceSubsetting": {
+   "@id": "rs4"
+  }
+ },
+ {
+  "@id": "rs4",
+  "@type": "ReferenceSubsetting",
+  "referencedFeature": {
+   "@id": "ghost"
+  }
+ }
+]

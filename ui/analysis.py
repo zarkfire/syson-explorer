@@ -1,0 +1,92 @@
+"""Onglets Streamlit : analyse des Parts et echanges entre Parts (tableaux, etape 3)."""
+from __future__ import annotations
+
+import pandas as pd
+import streamlit as st
+
+from api.errors import SysonError
+from extractors.connectors import ConnectorExtractor
+from extractors.parts import PartExtractor
+from extractors.ports import PortExtractor
+from models.index import ModelIndex
+from ui.compat import show_df
+from services.exchanges import connectors_of_part, exchanges_between
+
+CONN_COLS = ["name", "@type", "source_part_name", "source_port_name", "target_part_name",
+             "target_port_name", "item", "directed", "id", "source_note", "target_note", "note"]
+
+
+def load_index(client, project_id: str) -> ModelIndex | None:
+    key = f"index:{project_id}"
+    if key not in st.session_state:
+        try:
+            st.session_state[key] = ModelIndex(client.list_elements(project_id))
+        except SysonError as e:
+            st.error(str(e))
+            return None
+    return st.session_state[key]
+
+
+def _df(rows: list[dict], cols: list[str] | None = None) -> pd.DataFrame:
+    df = pd.DataFrame(rows)
+    if cols and not df.empty:
+        df = df[[c for c in cols if c in df.columns]]
+    return df
+
+
+def render_parts(client, project_id: str) -> None:
+    idx = load_index(client, project_id)
+    if idx is None:
+        return
+    parts = PartExtractor().extract(idx)
+    if not parts:
+        st.warning("Aucune PartUsage/PartDefinition trouvee. Verifie les @type avec probe_api.py.")
+        return
+    only_usage = st.checkbox("Afficher uniquement les usages (PartUsage)", False)
+    shown = [p for p in parts if not only_usage or p["kind"] == "usage"]
+    show_df(_df(shown, ["name", "kind", "typed_by", "owner_name", "path", "children",
+                             "is_reference", "id"]))
+    labels = {f"{p['path']}  ({p['kind']})": p["id"] for p in shown}
+    if not labels:
+        return
+    sel = labels[st.selectbox("Part a analyser", list(labels))]
+    st.markdown("**Ports**")
+    ports = [p for p in PortExtractor().extract(idx) if p["owner_id"] == sel]
+    if ports:
+        show_df(_df(ports, ["name", "direction", "conjugated", "port_type", "origin", "id"]))
+    else:
+        st.caption("Aucun port.")
+    st.markdown("**Connecteurs**")
+    inc = st.checkbox("Inclure les sous-parts", False, key="inc_sub_conn")
+    conns = connectors_of_part(idx, sel, inc)
+    if conns:
+        show_df(_df(conns, CONN_COLS))
+    else:
+        st.caption("Aucun connecteur.")
+    with st.expander("JSON brut de la Part"):
+        st.json(idx.by_id[sel])
+
+
+def render_exchanges(client, project_id: str) -> None:
+    idx = load_index(client, project_id)
+    if idx is None:
+        return
+    parts = [p for p in PartExtractor().extract(idx) if p["kind"] == "usage"]
+    if len(parts) < 2:
+        st.info("Il faut au moins deux PartUsage.")
+        return
+    labels = {p["path"]: p["id"] for p in parts}
+    c1, c2 = st.columns(2)
+    a = labels[c1.selectbox("Part source", list(labels), key="ex_a")]
+    b = labels[c2.selectbox("Part destination", list(labels), index=1, key="ex_b")]
+    inc = st.checkbox("Inclure les sous-parts", True, key="ex_inc")
+    rows = exchanges_between(idx, a, b, inc)
+    if not rows:
+        st.info("Aucun echange direct entre ces deux Parts.")
+    else:
+        show_df(_df(rows, ["orientation"] + CONN_COLS))
+    all_c = ConnectorExtractor().extract(idx)
+    unresolved = [r for r in all_c if not (r.get("source_resolved") and r.get("target_resolved"))]
+    if unresolved:
+        with st.expander(f"{len(unresolved)} connecteur(s) non resolu(s) entierement"):
+            show_df(_df(unresolved, CONN_COLS))
