@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from urllib.parse import urljoin, urlsplit
 from typing import Any
 
 import requests
@@ -74,7 +75,18 @@ class SysonClient:
                 raise SysonConnectionError(f"Reponse inattendue (liste attendue) sur {url}")
             items.extend(body)
             m = _NEXT_RE.search(resp.headers.get("Link", ""))
-            url, params = (m.group(1) if m else None), None
+            if not m:
+                url = None
+            else:
+                next_url = urljoin(resp.url, m.group(1))
+                current, candidate = urlsplit(self.settings.api_root), urlsplit(next_url)
+                root_path = current.path.rstrip("/")
+                if (candidate.scheme, candidate.netloc) != (current.scheme, current.netloc) or not (
+                    candidate.path == root_path or candidate.path.startswith(root_path + "/")
+                ):
+                    raise SysonConnectionError("Lien de pagination hors de la racine API refuse")
+                url = next_url
+            params = None
         log.info("GET %s -> %d element(s)", path, len(items))
         self._cache[key] = (time.time(), items)
         return items

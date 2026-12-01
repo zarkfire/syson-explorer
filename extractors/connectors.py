@@ -22,6 +22,7 @@ class Endpoint:
     port_name: str | None = None
     resolved: bool = False
     note: str = ""
+    provenance: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -35,7 +36,7 @@ def _end_refs(index: ModelIndex, conn: dict) -> list[str]:
     return [i for k in schema.get("connector_source_target_keys") for i in index.ref_ids(conn.get(k))]
 
 
-def _referenced_feature(index: ModelIndex, end: dict) -> tuple[str | None, str]:
+def _referenced_feature(index: ModelIndex, end: dict) -> tuple[str | None, str, list[dict]]:
     cand: list[str] = []
     for key in schema.get("reference_subsetting_keys"):
         cand += index.ref_ids(end.get(key))
@@ -49,12 +50,14 @@ def _referenced_feature(index: ModelIndex, end: dict) -> tuple[str | None, str]:
             for k in schema.get("referenced_feature_keys"):
                 t = index.ref_ids(r.get(k))
                 if t:
-                    return t[0], ""
+                    return t[0], "", [{"relationship_id": rid, "relationship_type": r.get("@type"),
+                                       "field": k, "target_id": t[0]}]
     for k in schema.get("referenced_feature_keys"):
         direct = index.ref_ids(end.get(k))
         if direct:
-            return direct[0], ""
-    return None, "aucune reference (ReferenceSubsetting) trouvee sur l'extremite"
+            return direct[0], "", [{"relationship_id": end.get("@id"), "relationship_type": end.get("@type"),
+                                     "field": k, "target_id": direct[0]}]
+    return None, "aucune reference (ReferenceSubsetting) trouvee sur l'extremite", []
 
 
 def _chain(index: ModelIndex, feat: dict) -> list[str]:
@@ -72,24 +75,30 @@ def resolve_endpoint(index: ModelIndex, end_id: str) -> Endpoint:
     end = index.by_id.get(end_id)
     if end is None:
         return Endpoint(note=f"extremite {end_id} introuvable dans le modele")
-    ref_id, note = _referenced_feature(index, end)
+    ref_id, note, provenance = _referenced_feature(index, end)
+    if not provenance and end.get("@type") in ("PortUsage", "PartUsage"):
+        provenance = [{"relationship_id": end_id, "relationship_type": end.get("@type"),
+                       "field": "endpoint_self", "target_id": end_id}]
     feat = index.by_id.get(ref_id) if ref_id else (end if end.get("@type") in
                                                     ("PortUsage", "PartUsage") else None)
     if feat is None:
-        return Endpoint(note=note or f"feature {ref_id} introuvable")
+        return Endpoint(note=note or f"feature {ref_id} introuvable", provenance=provenance)
     chain = _chain(index, feat)
     if len(chain) >= 2:
         port, part = index.by_id.get(chain[-1]), index.by_id.get(chain[-2])
+        provenance.append({"relationship_id": feat.get("@id"), "relationship_type": feat.get("@type"),
+                           "field": "chainingFeature", "target_ids": chain})
     else:
         port, part = feat, None
     if port is None:
-        return Endpoint(note="chaine de features non resolue")
+        return Endpoint(note="chaine de features non resolue", provenance=provenance)
     if port.get("@type") == "PortUsage":
         if part is None:
             part = index.real_parent(port["@id"])
             if part and part.get("@type") not in ("PartUsage", "PartDefinition"):
                 part = None
-        ep = Endpoint(port_id=port["@id"], port_name=index.name(port), resolved=part is not None)
+        ep = Endpoint(port_id=port["@id"], port_name=index.name(port), resolved=part is not None,
+                      provenance=provenance)
         if part:
             ep.part_id, ep.part_name = part["@id"], index.name(part)
         else:
@@ -97,8 +106,17 @@ def resolve_endpoint(index: ModelIndex, end_id: str) -> Endpoint:
         return ep
     if port.get("@type") == "PartUsage":
         return Endpoint(part_id=port["@id"], part_name=index.name(port), resolved=True,
-                        note="connexion directe sur la part (pas de port)")
-    return Endpoint(note=f"type d'extremite non gere : {port.get('@type')}")
+                        note="connexion directe sur la part (pas de port)", provenance=provenance)
+    return Endpoint(note=f"type d'extremite non gere : {port.get('@type')}", provenance=provenance)
+
+
+def _ends(index: ModelIndex, end_ids: list[str]) -> list[dict]:
+    """Keep every connector end; source/target are meaningful only for binary links."""
+    result = []
+    for ordinal, end_id in enumerate(end_ids, 1):
+        endpoint = resolve_endpoint(index, end_id).to_dict()
+        result.append({"ordinal": ordinal, "end_id": end_id, **endpoint})
+    return result
 
 
 @register
@@ -113,10 +131,13 @@ class ConnectorExtractor:
                 continue
             ends = _end_refs(index, conn)
             eps = [resolve_endpoint(index, e) for e in ends]
+            is_flow = conn["@type"] in ftypes
             row = {"id": conn["@id"], "name": index.name(conn) or NOT_SET, "@type": conn["@type"],
-                   "directed": conn["@type"] in ftypes, "n_ends": len(ends),
-                   "item": _item(index, conn)}
-            for label, ep in zip(("source", "target"), eps[:2]):
+                   "semantic_kind": "flow" if is_flow else "connection",
+                   "is_flow": is_flow, "directed": is_flow, "n_ends": len(ends),
+                   "ends": _ends(index, ends), "item": _item(index, conn)}
+            # A >2 end connector is not a binary source/target exchange.
+            for label, ep in zip(("source", "target"), eps[:2] if len(eps) == 2 else []):
                 for k, v in ep.to_dict().items():
                     row[f"{label}_{k}"] = v
             if len(eps) < 2:

@@ -15,6 +15,8 @@ def exchanges_between(index: ModelIndex, part_a: str, part_b: str,
 
     out = []
     for r in cached_rows(index, "connectors"):
+        if not r.get("is_flow") or r.get("n_ends") != 2:
+            continue
         s, t = r.get("source_part_id"), r.get("target_part_id")
         if match(s, part_a) and match(t, part_b):
             out.append({**r, "orientation": "A->B"})
@@ -38,7 +40,9 @@ def n2_matrix(rows: list[dict]):
     import pandas as pd
 
     pairs = [(r["source_part_name"] or r["source_part_id"], r["target_part_name"] or r["target_part_id"])
-             for r in rows if r.get("source_part_id") and r.get("target_part_id")]
+             for r in rows if r.get("is_flow") and r.get("n_ends") == 2
+             and r.get("source_resolved") and r.get("target_resolved")
+             and r.get("source_part_id") and r.get("target_part_id")]
     if not pairs:
         return pd.DataFrame()
     df = pd.DataFrame(pairs, columns=["source", "destination"])

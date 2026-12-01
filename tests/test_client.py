@@ -40,6 +40,15 @@ def test_pagination_follows_link_header(client):
 
 
 @responses.activate
+def test_pagination_rejects_cross_origin_link(client):
+    responses.get(API + "/projects", json=[{"@id": "a"}],
+                  headers={"Link": '<https://attacker.invalid/collect>; rel="next"'})
+    with pytest.raises(SysonConnectionError, match="hors de la racine API"):
+        client.list_projects()
+    assert len(responses.calls) == 1
+
+
+@responses.activate
 def test_elements_use_commit_from_api(client):
     responses.get(API + "/projects/p1/commits", json=[{"@id": "c1"}])
     responses.get(API + "/projects/p1/commits/c1/elements", json=[{"@id": "e1", "@type": "PartUsage"}])

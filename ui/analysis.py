@@ -97,9 +97,11 @@ def render_exchanges(client, project_id: str) -> None:
         rows = exchanges_between(idx, a, b, inc)
     elif mode == "Voisinage d'une Part":
         a = labels[st.selectbox("Part", list(labels), key="ex_n")]
-        rows = connectors_of_part(idx, a, inc)
+        rows = [r for r in connectors_of_part(idx, a, inc)
+                if r.get("is_flow") and r.get("n_ends") == 2]
     else:
-        rows = cached_rows(idx, "connectors")
+        rows = [r for r in cached_rows(idx, "connectors")
+                if r.get("is_flow") and r.get("n_ends") == 2]
 
     # Filtres
     f1, f2 = st.columns(2)
@@ -127,8 +129,9 @@ def render_exchanges(client, project_id: str) -> None:
             dot, registry = build_exchange_dot(rows, ports_by_id, as_node, rankdir)
             st.graphviz_chart(dot)
             o3.download_button("Telecharger le .dot", dot, "echanges.dot", "text/plain")
-            st.caption("Trait plein avec fleche = flux oriente (FlowConnection/ItemFlow) ; "
-                       "sans fleche = connexion non orientee ; pointilles rouges = extremite non resolue ; "
+            st.caption("Cette vue montre les flux binaires reconnus (source -> cible). "
+                       "Les connexions structurelles sont consultables dans l'analyse des Parts ; "
+                       "pointilles rouges = extremite non resolue ; "
                        "[in]/[out] = direction du port si definie, ~ = port conjugue.")
             with st.expander("Naviguer vers les proprietes d'un element du diagramme"):
                 names = {f"{idx.name(idx.by_id.get(eid)) or '?'}  ({idx.by_id.get(eid, {}).get('@type')})  "

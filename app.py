@@ -49,6 +49,7 @@ def render_explore():
         st.session_state["project_name"] = choice.split("  [")[0]
         if st.button("Rafraichir les donnees"):
             client.clear_cache()
+            st.session_state.pop(f"index:{pid}", None)
         elements = client.list_elements(pid)
     except SysonError as e:
         st.error(str(e))

@@ -1,7 +1,7 @@
 # Explorateur SysML v2 pour SysON
 
 Application Streamlit en lecture seule : se connecte a l'API REST SysML v2 de SysON,
-explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise et les exporte.
+explore un modele, extrait Parts / Ports / Connecteurs et flux, les visualise et les exporte.
 
 > **Statut de validation** : tout est teste sur un modele *synthetique*
 > (`tests/fixtures/sample_model_synthetic.json`), pas sur un export reel de SysON.
@@ -38,7 +38,7 @@ explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise
 | 1. Connexion | URL, authentification (aucune / bearer / basic), timeout, SSL, statut |
 | 2. Exploration | projet, repartition des `@type`, recherche nom/type/id, JSON brut |
 | 3. Analyse des Parts | Parts (usage/definition), ports (propres et herites), connecteurs |
-| 4. Echanges | entre deux Parts, voisinage d'une Part, vue d'ensemble (+ matrice N2) ; filtres ; diagramme ; export `.dot` |
+| 4. Flux | entre deux Parts, voisinage d'une Part, vue d'ensemble (+ matrice N2) ; seuls les flux binaires reconnus alimentent les échanges et la matrice ; filtres ; diagramme ; export `.dot` |
 | 5. Extraction | donnees au choix (+ Interfaces, Requirements, Actions, States... et n'importe quel `@type`), perimetre modele/package/Part, export CSV (zip), Excel, JSON |
 | 6. Diagnostic | contenu reel du modele, references non resolues, recommandations, rapport JSON |
 
@@ -74,7 +74,8 @@ Voir `ROADMAP.md` et `CHANGELOG.md`. Docker : `Dockerfile` fourni, non teste ici
 
 ## Limites connues
 - Authentification et pagination reelles de ton instance non verifiees.
-- Connecteurs a plus de 2 extremites : seules les 2 premieres sont exploitees (signale dans `note`).
+- Les connecteurs a plus de 2 extremites conservent toutes leurs extremites, mais ne sont pas projetes en paire source/cible et n'alimentent pas les analyses binaires.
+- Le type `FlowConnectionUsage`, `SuccessionFlowConnectionUsage` ou `ItemFlow` est utilise comme indice de classification du flux ; l'application ne valide pas toutes les contraintes sémantiques d'un modèle SysML.
 - Pas de nœuds cliquables dans le diagramme (limite de Streamlit) : navigation via un menu.
 - Pas d'edition de modele (lecture seule par conception).
 

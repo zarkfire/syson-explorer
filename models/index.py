@@ -64,6 +64,11 @@ class ModelIndex:
             if not eid:
                 continue
             for key in schema.get("child_keys") + schema.get("relationship_keys"):
+                # ownedRelatedElement is a membership ownership relation only for
+                # Memberships. On Typing/Subsetting/etc. it identifies semantic
+                # participants and must not be interpreted as containment.
+                if key == "ownedRelatedElement" and not str(el.get("@type", "")).endswith("Membership"):
+                    continue
                 for child in self.ref_ids(el.get(key)):
                     self._parent.setdefault(child, eid)
             for key in schema.get("owner_keys"):

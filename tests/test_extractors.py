@@ -28,6 +28,9 @@ def test_parts_usage_vs_definition(idx):
     assert s1["kind"] == "usage" and s1["typed_by"] == "Sensor"
     assert s1["owner_name"] == "system"          # le Membership est transparent
     assert s1["path"].endswith("system::sensor1")
+    # A typing relationship points to a classifier; it does not own it.
+    assert idx.real_parent("sensorDef") is None
+    assert all(c["@id"] != "sensorDef" for c in idx.children("sensor1"))
 
 
 def test_ports_own_and_inherited(idx):
@@ -45,6 +48,7 @@ def test_connector_chain_resolution(idx):
     assert (c1["source_part_name"], c1["source_port_name"]) == ("sensor1", "dataOut")
     assert (c1["target_part_name"], c1["target_port_name"]) == ("ctrl", "dataIn")
     assert c1["item"] == "Temperature" and c1["directed"] is False
+    assert c1["semantic_kind"] == "connection" and len(c1["ends"]) == 2
 
 
 def test_unresolved_end_is_flagged_not_invented(idx):
@@ -58,10 +62,27 @@ def test_unresolved_end_is_flagged_not_invented(idx):
 def test_exchanges_between_parts(idx):
     ids = {r["name"]: r["id"] for r in PartExtractor().extract(idx)}
     ab = exchanges_between(idx, ids["sensor1"], ids["ctrl"])
-    assert [r["name"] for r in ab] == ["c1"] and ab[0]["orientation"] == "A->B"
+    assert [r["name"] for r in ab] == ["flow1"] and ab[0]["orientation"] == "A->B"
     ba = exchanges_between(idx, ids["ctrl"], ids["sensor1"])
     assert ba[0]["orientation"] == "B->A"
     assert exchanges_between(idx, ids["sensor1"], ids["sensor1"]) == []
+
+
+def test_structural_connection_is_not_reported_as_exchange(idx):
+    ids = {r["name"]: r["id"] for r in PartExtractor().extract(idx)}
+    assert exchanges_between(idx, ids["sensor1"], ids["ctrl"])[0]["name"] != "c1"
+
+
+def test_nary_connector_keeps_all_ends_without_fake_binary_exchange(idx):
+    import copy
+    from extractors.connectors import ConnectorExtractor
+
+    elements = copy.deepcopy(idx.elements)
+    elements.append({"@id": "nary", "@type": "ConnectionUsage", "connectorEnd": [
+        {"@id": "c1e1"}, {"@id": "c1e2"}, {"@id": "c2e1"}]})
+    row = next(r for r in ConnectorExtractor().extract(ModelIndex(elements)) if r["id"] == "nary")
+    assert row["n_ends"] == 3 and len(row["ends"]) == 3
+    assert "source_part_id" not in row and "target_part_id" not in row
 
 
 def test_descendants_matching(idx):

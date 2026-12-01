@@ -118,6 +118,8 @@ def build_overview_dot(rows: Iterable[dict], rankdir: str = "LR") -> str:
     pairs: Counter = Counter()
     names: dict[str, str] = {}
     for r in rows:
+        if not r.get("is_flow") or r.get("n_ends") != 2:
+            continue
         s, t = r.get("source_part_id"), r.get("target_part_id")
         if not s or not t:
             continue

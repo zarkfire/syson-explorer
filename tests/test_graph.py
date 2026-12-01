@@ -39,6 +39,8 @@ def test_directed_arrow_only_for_flows():
     c2 = [r for r in rows if r["name"] == "c2"]
     assert "arrowhead=normal" not in build_exchange_dot(c1, ports)[0]
     assert "arrowhead=normal" in build_exchange_dot(c2, ports)[0]
+    structural = [r for r in rows if r["name"] == "c1"]
+    assert "arrowhead=normal" not in build_exchange_dot(structural, ports)[0]
 
 
 def test_edge_mode_without_connector_node():

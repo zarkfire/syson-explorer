@@ -73,7 +73,8 @@ def extract_scope(index: ModelIndex, datasets: list[str], scope: Scope | None = 
             data[ds] = connectors
         elif ds == "exchanges":
             data[ds] = [{k: r.get(k) for k in EXCHANGE_COLS} for r in connectors
-                        if r.get("source_part_id") and r.get("target_part_id")]
+                        if r.get("is_flow") and r.get("n_ends") == 2
+                        and r.get("source_resolved") and r.get("target_resolved")]
     unresolved = [r["id"] for r in connectors
                   if not (r.get("source_resolved") and r.get("target_resolved"))]
     meta = {
