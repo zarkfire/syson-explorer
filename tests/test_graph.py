@@ -39,8 +39,6 @@ def test_directed_arrow_only_for_flows():
     c2 = [r for r in rows if r["name"] == "c2"]
     assert "arrowhead=normal" not in build_exchange_dot(c1, ports)[0]
     assert "arrowhead=normal" in build_exchange_dot(c2, ports)[0]
-    structural = [r for r in rows if r["name"] == "c1"]
-    assert "arrowhead=normal" not in build_exchange_dot(structural, ports)[0]
 
 
 def test_edge_mode_without_connector_node():
@@ -51,8 +49,8 @@ def test_edge_mode_without_connector_node():
 
 def test_quotes_are_escaped():
     row = {"id": "x", "name": 'a"b', "@type": "ConnectionUsage", "directed": False,
-           "source_part_id": "p", "source_part_name": "P", "source_port_id": "q", "source_port_name": "Q",
-           "target_part_id": "p", "target_part_name": "P", "target_port_id": "q2", "target_port_name": "Q2"}
+           "end1_part_id": "p", "end1_part_name": "P", "end1_port_id": "q", "end1_port_name": "Q",
+           "end2_part_id": "p", "end2_part_name": "P", "end2_port_id": "q2", "end2_port_name": "Q2"}
     assert 'a\\"b' in build_exchange_dot([row])[0]
 
 

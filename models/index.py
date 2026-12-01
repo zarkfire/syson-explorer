@@ -6,13 +6,13 @@ Les Memberships/relations sont transparents pour la hierarchie (real_parent).
 """
 from __future__ import annotations
 
-from typing import Any, Callable, Iterable
+from typing import Any, Iterable
 
 from config import schema
 
 
 def is_relationship(type_name: str | None) -> bool:
-    return bool(type_name) and type_name.endswith(tuple(schema.get("relationship_suffixes")))
+    return type_name is not None and type_name.endswith(tuple(schema.get("relationship_suffixes")))
 
 
 class ModelIndex:
@@ -20,7 +20,7 @@ class ModelIndex:
         self.elements = [e for e in elements if isinstance(e, dict)]
         self.by_id: dict[str, dict] = {e["@id"]: e for e in self.elements if "@id" in e}
         self._parent: dict[str, str] = {}
-        self._children: dict[str, list[str]] | None = None
+        self._children: dict[str, list[dict]] | None = None
         self.memo: dict[str, Any] = {}   # cache des extractions (voir extractors.base.cached_rows)
         self._build_parents()
 
@@ -64,11 +64,6 @@ class ModelIndex:
             if not eid:
                 continue
             for key in schema.get("child_keys") + schema.get("relationship_keys"):
-                # ownedRelatedElement is a membership ownership relation only for
-                # Memberships. On Typing/Subsetting/etc. it identifies semantic
-                # participants and must not be interpreted as containment.
-                if key == "ownedRelatedElement" and not str(el.get("@type", "")).endswith("Membership"):
-                    continue
                 for child in self.ref_ids(el.get(key)):
                     self._parent.setdefault(child, eid)
             for key in schema.get("owner_keys"):
@@ -102,7 +97,9 @@ class ModelIndex:
         return self._children.get(el_id, [])
 
     def path(self, el_id: str) -> str:
-        parts, cur, seen = [], self.by_id.get(el_id), set()
+        parts: list[str] = []
+        seen: set[str] = set()
+        cur = self.by_id.get(el_id)
         while cur and cur["@id"] not in seen:
             seen.add(cur["@id"])
             parts.append(self.name(cur) or f"<{cur.get('@type')}>")
@@ -127,7 +124,8 @@ class ModelIndex:
                 rel = self.by_id.get(rid)
                 if rel and str(rel.get("@type", "")).endswith("Typing"):
                     ids.extend(i for k in targets for i in self.ref_ids(rel.get(k)))
-        seen, out = set(), []
+        seen: set[str] = set()
+        out: list[tuple[str, dict | None]] = []
         for i in ids:
             if i not in seen:
                 seen.add(i)

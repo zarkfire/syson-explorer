@@ -7,24 +7,27 @@ import pandas as pd
 import streamlit as st
 
 from api.errors import SysonError
-import extractors.connectors, extractors.parts, extractors.ports  # noqa: F401
+import extractors.connectors
+import extractors.parts
+import extractors.ports  # noqa: F401
 from extractors.base import cached_rows
 from models.index import ModelIndex
 from ui.compat import show_df
+from ui.state import INDEX_PREFIX, fetch_elements, render_status
 from visualization.graph import build_exchange_dot, build_overview_dot
 from services.exchanges import connectors_of_part, exchanges_between, n2_matrix
 
 log = logging.getLogger("syson.ui")
 
-CONN_COLS = ["name", "@type", "source_part_name", "source_port_name", "target_part_name",
-             "target_port_name", "item", "directed", "id", "source_note", "target_note", "note"]
+CONN_COLS = ["name", "@type", "end1_part_name", "end1_port_name", "end2_part_name", "end2_port_name",
+             "sens", "item", "directed", "id", "end1_note", "end2_note", "note"]
 
 
 def load_index(client, project_id: str) -> ModelIndex | None:
-    key = f"index:{project_id}"
+    key = INDEX_PREFIX + project_id
     if key not in st.session_state:
         try:
-            st.session_state[key] = ModelIndex(client.list_elements(project_id))
+            st.session_state[key] = ModelIndex(fetch_elements(client, project_id))
         except SysonError as e:
             log.warning("Chargement du modele impossible : %s", e)
             st.error(str(e))
@@ -47,6 +50,7 @@ def render_parts(client, project_id: str) -> None:
     idx = load_index(client, project_id)
     if idx is None:
         return
+    render_status(client, project_id, "refresh_parts")
     parts = cached_rows(idx, "parts")
     if not parts:
         st.warning("Aucune PartUsage/PartDefinition trouvee. Verifie les @type avec probe_api.py.")
@@ -80,6 +84,7 @@ def render_exchanges(client, project_id: str) -> None:
     idx = load_index(client, project_id)
     if idx is None:
         return
+    render_status(client, project_id, "refresh_exchanges")
     parts = [p for p in cached_rows(idx, "parts") if p["kind"] == "usage"]
     if len(parts) < 2:
         st.info("Il faut au moins deux PartUsage.")
@@ -92,16 +97,14 @@ def render_exchanges(client, project_id: str) -> None:
     inc = st.checkbox("Inclure les sous-parts", True, key="ex_inc")
     if mode == "Entre deux Parts":
         c1, c2 = st.columns(2)
-        a = labels[c1.selectbox("Part source", list(labels), key="ex_a")]
-        b = labels[c2.selectbox("Part destination", list(labels), index=1, key="ex_b")]
+        a = labels[c1.selectbox("Part A", list(labels), key="ex_a")]
+        b = labels[c2.selectbox("Part B", list(labels), index=1, key="ex_b")]
         rows = exchanges_between(idx, a, b, inc)
     elif mode == "Voisinage d'une Part":
         a = labels[st.selectbox("Part", list(labels), key="ex_n")]
-        rows = [r for r in connectors_of_part(idx, a, inc)
-                if r.get("is_flow") and r.get("n_ends") == 2]
+        rows = connectors_of_part(idx, a, inc)
     else:
-        rows = [r for r in cached_rows(idx, "connectors")
-                if r.get("is_flow") and r.get("n_ends") == 2]
+        rows = cached_rows(idx, "connectors")
 
     # Filtres
     f1, f2 = st.columns(2)
@@ -109,8 +112,8 @@ def render_exchanges(client, project_id: str) -> None:
     chosen = f1.multiselect("Type de connecteur", kinds, default=kinds)
     q = f2.text_input("Filtrer par nom de connecteur ou de port", key="ex_q").strip().lower()
     rows = [r for r in rows if r["@type"] in chosen and (not q or q in " ".join(
-        str(r.get(k) or "") for k in ("name", "source_port_name", "target_port_name",
-                                       "source_part_name", "target_part_name")).lower())]
+        str(r.get(k) or "") for k in ("name", "end1_port_name", "end2_port_name",
+                                       "end1_part_name", "end2_part_name")).lower())]
 
     if not rows:
         st.info("Aucun echange pour cette selection.")
@@ -123,15 +126,14 @@ def render_exchanges(client, project_id: str) -> None:
             st.graphviz_chart(build_overview_dot(rows, rankdir))
             n2 = n2_matrix(rows)
             if not n2.empty:
-                st.markdown("**Matrice N2** (lignes = source, colonnes = destination, valeur = nb de connecteurs)")
+                st.markdown("**Matrice N2** (valeur = nb de connecteurs ; flux : sens defini ; connexions non orientees : comptees dans les deux sens)")
                 st.dataframe(n2)
         else:
             dot, registry = build_exchange_dot(rows, ports_by_id, as_node, rankdir)
             st.graphviz_chart(dot)
             o3.download_button("Telecharger le .dot", dot, "echanges.dot", "text/plain")
-            st.caption("Cette vue montre les flux binaires reconnus (source -> cible). "
-                       "Les connexions structurelles sont consultables dans l'analyse des Parts ; "
-                       "pointilles rouges = extremite non resolue ; "
+            st.caption("Trait plein avec fleche = flux oriente (FlowConnection/ItemFlow) ; "
+                       "sans fleche = connexion non orientee ; pointilles rouges = extremite non resolue ; "
                        "[in]/[out] = direction du port si definie, ~ = port conjugue.")
             with st.expander("Naviguer vers les proprietes d'un element du diagramme"):
                 names = {f"{idx.name(idx.by_id.get(eid)) or '?'}  ({idx.by_id.get(eid, {}).get('@type')})  "
@@ -140,7 +142,7 @@ def render_exchanges(client, project_id: str) -> None:
                 st.json(idx.by_id.get(names[pick], {}))
 
     all_c = cached_rows(idx, "connectors")
-    unresolved = [r for r in all_c if not (r.get("source_resolved") and r.get("target_resolved"))]
+    unresolved = [r for r in all_c if not (r.get("end1_resolved") and r.get("end2_resolved"))]
     if unresolved:
         with st.expander(f"{len(unresolved)} connecteur(s) non resolu(s) entierement"):
             show_df(_df(unresolved, CONN_COLS))

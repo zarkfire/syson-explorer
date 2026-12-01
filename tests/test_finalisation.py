@@ -36,7 +36,7 @@ def test_schema_override_renames_fields(elements, tmp_path):
     f.write_text(json.dumps({"+connector_end_keys": ["ends"]}))
     schema.reload(f)
     rows = ConnectorExtractor().extract(ModelIndex(elements))
-    assert {r["name"]: r["source_part_name"] for r in rows}["c1"] == "sensor1"
+    assert {r["name"]: r["end1_part_name"] for r in rows}["c1"] == "sensor1"
 
 
 def test_schema_plus_extends_dict(tmp_path):
@@ -103,5 +103,6 @@ def test_unknown_dataset_still_rejected(elements):
 def test_n2_matrix(elements):
     from services.exchanges import n2_matrix
     m = n2_matrix(cached_rows(ModelIndex(elements), "connectors"))
-    assert m.loc["sensor1", "ctrl"] == 1 and m.loc["ctrl", "sensor1"] == 0
+    # c1 n'est pas oriente : compte dans les deux sens ; c2 (non resolu) est exclu
+    assert m.loc["sensor1", "ctrl"] == 1 and m.loc["ctrl", "sensor1"] == 1
     assert n2_matrix([]).empty

@@ -9,6 +9,7 @@ import argparse
 from pathlib import Path
 
 from api.client import SysonClient
+from api.errors import SysonError
 from config.settings import Settings
 from export.exporters import to_csv_zip, to_excel, to_json
 from models.index import ModelIndex
@@ -37,12 +38,16 @@ def main() -> int:
     if a.url:
         s.base_url = a.url
     c = SysonClient(s)
-    projects = c.list_projects()
-    proj = next((p for p in projects if p["@id"] == a.project), projects[0]) if projects else None
-    if proj is None:
-        print("Aucun projet.")
+    try:
+        projects = c.list_projects()
+        proj = next((p for p in projects if p["@id"] == a.project), projects[0]) if projects else None
+        if proj is None:
+            print("Aucun projet.")
+            return 1
+        idx = ModelIndex(c.list_elements(proj["@id"]))
+    except SysonError as e:
+        print(f"Erreur : {e}")
         return 1
-    idx = ModelIndex(c.list_elements(proj["@id"]))
     payload = extract_scope(idx, a.datasets, Scope(a.scope_kind, a.scope_id, not a.no_descendants),
                             proj["@id"], proj.get("name") or proj.get("declaredName") or "")
     out = Path(a.out)

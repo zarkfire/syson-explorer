@@ -9,6 +9,7 @@ import streamlit as st
 from services.diagnostics import diagnose
 from ui.analysis import load_index
 from ui.compat import show_df
+from ui.state import render_status
 
 ICON = {"ok": st.success, "info": st.info, "warning": st.warning, "error": st.error}
 
@@ -17,6 +18,7 @@ def render_diagnostic(client, project_id: str) -> None:
     idx = load_index(client, project_id)
     if idx is None:
         return
+    render_status(client, project_id, "refresh_diagnostic")
     samples = st.checkbox("Inclure un echantillon brut par type principal dans le rapport "
                           "(contient des donnees de ton modele)", False)
     rep = diagnose(idx, include_samples=samples)

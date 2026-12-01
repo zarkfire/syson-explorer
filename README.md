@@ -1,7 +1,7 @@
 # Explorateur SysML v2 pour SysON
 
 Application Streamlit en lecture seule : se connecte a l'API REST SysML v2 de SysON,
-explore un modele, extrait Parts / Ports / Connecteurs et flux, les visualise et les exporte.
+explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise et les exporte.
 
 > **Statut de validation** : tout est teste sur un modele *synthetique*
 > (`tests/fixtures/sample_model_synthetic.json`), pas sur un export reel de SysON.
@@ -38,7 +38,7 @@ explore un modele, extrait Parts / Ports / Connecteurs et flux, les visualise et
 | 1. Connexion | URL, authentification (aucune / bearer / basic), timeout, SSL, statut |
 | 2. Exploration | projet, repartition des `@type`, recherche nom/type/id, JSON brut |
 | 3. Analyse des Parts | Parts (usage/definition), ports (propres et herites), connecteurs |
-| 4. Flux | entre deux Parts, voisinage d'une Part, vue d'ensemble (+ matrice N2) ; seuls les flux binaires reconnus alimentent les échanges et la matrice ; filtres ; diagramme ; export `.dot` |
+| 4. Echanges | entre deux Parts, voisinage d'une Part, vue d'ensemble (+ matrice N2) ; filtres ; diagramme ; export `.dot` |
 | 5. Extraction | donnees au choix (+ Interfaces, Requirements, Actions, States... et n'importe quel `@type`), perimetre modele/package/Part, export CSV (zip), Excel, JSON |
 | 6. Diagnostic | contenu reel du modele, references non resolues, recommandations, rapport JSON |
 
@@ -52,7 +52,7 @@ explore un modele, extrait Parts / Ports / Connecteurs et flux, les visualise et
     export/           CSV / Excel / JSON
     ui/               composants Streamlit
     config/           parametres (.env), schema des champs (schema.py), logs
-    tests/            40 tests (fixture synthetique, UI de bout en bout)
+    tests/            tests (fixture synthetique, faux serveur HTTP, UI de bout en bout ; 4 tests conditionnels sur exports reels)
 
 **Ajouter un extracteur** (Interfaces, Requirements, Actions, States...) : creer
 `extractors/<nom>.py` avec une classe decoree `@register` (attribut `key`, methode
@@ -66,6 +66,34 @@ explore un modele, extrait Parts / Ports / Connecteurs et flux, les visualise et
 - Endpoints limites a ceux documentes par SysON ; pagination : `Link rel="next"` suivi si present,
   `SYSON_PAGE_SIZE` vide par defaut.
 
+## Sens des echanges (important)
+Les colonnes `end1_*` / `end2_*` suivent l'**ordre des extremites dans le modele** ; ce n'est **pas** un
+sens de communication. Un sens n'existe que pour les flux (`FlowConnectionUsage`, `ItemFlow`) : la colonne
+`sens` vaut alors `end1 -> end2 (flux : ordre des extremites)`, sinon `non defini`. `end1_port_direction` /
+`end2_port_direction` rappellent la direction (`in`/`out`/`inout`) des ports quand le modele la definit.
+La matrice N2 compte les connexions non orientees dans les deux sens et les flux dans le sens defini.
+> Migration depuis la v1.0 : les colonnes `source_*` / `target_*` des exports sont devenues `end1_*` / `end2_*`.
+
+## Rafraichissement et cache
+Le bouton **Rafraichir** (present dans chaque onglet d'analyse) vide le cache du client **et** les index
+calcules : toutes les donnees sont rechargees depuis SysON. Une ligne d'etat indique l'heure du chargement
+et si l'affichage vient du cache du client. Une nouvelle connexion invalide aussi les donnees precedentes.
+
+## Resilience reseau
+Les lectures sont rejouees (backoff exponentiel, `Retry-After` respecte, plafonne a 30 s) sur erreur de
+connexion, timeout et HTTP 429/502/503/504 ; jamais sur 400/401/403/404/500. Le test de connexion echoue
+vite (sans nouvelle tentative). Le chargement du modele utilise un delai de lecture dedie
+(`SYSON_BULK_TIMEOUT`). Nombre de tentatives et delai de chargement se reglent dans l'onglet Connexion
+(« Options reseau ») ou via `.env`. Une reponse non JSON (page de connexion SSO, proxy) donne un message explicite.
+
+## Valider sur des donnees reelles
+`python record_fixture.py --name mon_modele` enregistre le modele (anonymise par defaut) dans
+`tests/fixtures/real/` ; `pytest` rejoue alors des invariants sur chaque export (tests/test_real_models.py).
+
+## Developpement
+    pip install -r requirements-dev.txt
+    ruff check . && mypy . && pytest          # Python 3.11 et 3.12 verifies
+
 ## Logs
 `logs/syson_explorer.log` (rotation 3 x 1 Mo) ; niveau via `SYSON_LOG_LEVEL` (DEBUG pour tracer chaque requete). Aucun jeton n'est journalise.
 
@@ -74,8 +102,7 @@ Voir `ROADMAP.md` et `CHANGELOG.md`. Docker : `Dockerfile` fourni, non teste ici
 
 ## Limites connues
 - Authentification et pagination reelles de ton instance non verifiees.
-- Les connecteurs a plus de 2 extremites conservent toutes leurs extremites, mais ne sont pas projetes en paire source/cible et n'alimentent pas les analyses binaires.
-- Le type `FlowConnectionUsage`, `SuccessionFlowConnectionUsage` ou `ItemFlow` est utilise comme indice de classification du flux ; l'application ne valide pas toutes les contraintes sémantiques d'un modèle SysML.
+- Connecteurs a plus de 2 extremites : seules les 2 premieres sont exploitees (signale dans `note`).
 - Pas de nœuds cliquables dans le diagramme (limite de Streamlit) : navigation via un menu.
 - Pas d'edition de modele (lecture seule par conception).
 

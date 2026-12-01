@@ -75,7 +75,7 @@ def to_excel(payload: dict) -> bytes:
         pd.DataFrame(meta_rows).to_excel(xw, sheet_name="Metadonnees", index=False)
         names = list(payload["data"])
         sheets = _unique([safe_name(_LABELS.get(n, n), 31) for n in names])
-        for name, sheet in zip(names, sheets):
+        for name, sheet in zip(names, sheets, strict=True):
             rows = payload["data"][name]
             df = to_frame(rows) if rows else pd.DataFrame({"info": ["aucune donnee"]})
             df.to_excel(xw, sheet_name=sheet, index=False)

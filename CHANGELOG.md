@@ -1,4 +1,22 @@
 # Changelog
+## 1.1  (premier lot de la feuille de route : fiabilisation)
+**Corrige**
+- **Python 3.11** : `visualization/graph.py` contenait une f-string avec `\n`, invalide en 3.11 (l'application
+  ne demarrait pas) ; corrige et verifie sous 3.11 et 3.12.
+- **Rafraichissement** : le bouton ne vidait que le cache du client ; les index des onglets 3 a 6 restaient
+  obsoletes. Il recharge maintenant tout ; une nouvelle connexion invalide aussi les donnees precedentes.
+- **Sens des echanges** : plus de sens suggere pour les connexions non orientees (`orientation` = `non oriente`).
+**Modifie (changement de schema des exports)**
+- Colonnes `source_*` / `target_*` -> `end1_*` / `end2_*` ; ajout de `sens`, `end1_port_direction`, `end2_port_direction`.
+- Matrice N2 et vue d'ensemble : connexions non orientees comptees dans les deux sens, fleche uniquement pour les flux.
+**Ajoute**
+- Resilience reseau : nouvelles tentatives + backoff, `Retry-After`, delai de lecture dedie au chargement,
+  delai de connexion court, message clair pour une reponse non JSON ; reglages `SYSON_RETRIES`, `SYSON_BACKOFF`,
+  `SYSON_BULK_TIMEOUT`, `SYSON_CACHE_TTL`.
+- Indicateur de progression du chargement, ligne d'etat des donnees (heure, serveur ou cache).
+- `record_fixture.py` + `tests/test_real_models.py` : rejouer des exports reels (anonymisables).
+- `ruff` et `mypy` propres (config dans `pyproject.toml`, `requirements-dev.txt`) ; tests de la sonde et du CLI
+  contre un faux serveur HTTP (77 tests) ; le CLI affiche des erreurs claires.
 ## 1.0
 - Onglet Diagnostic (champs reels par type, references non resolues, recommandations).
 - Schema de champs configurable (`config/schema_overrides.json`), sans modifier le code.

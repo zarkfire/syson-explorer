@@ -52,8 +52,9 @@ class _Builder:
             name, new = self._node(("unres", row["id"], side))
             if new:
                 note = row.get(f"{side}_note") or "extremite non resolue"
-                self.loose.append(f'{name} [label={_q("? non resolu\n" + note[:60])}, shape=box, '
-                                  f'style=dashed, color="{UNRES_COLOR}", fontcolor="{UNRES_COLOR}"];')
+                label = _q("? non resolu\n" + note[:60])   # hors f-string : Python 3.11 l'interdit
+                self.loose.append(f'{name} [label={label}, shape=box, style=dashed, '
+                                  f'color="{UNRES_COLOR}", fontcolor="{UNRES_COLOR}"];')
             return name
         if part_id and part_id not in self.parts:
             self.parts[part_id] = part_name or part_id
@@ -67,6 +68,7 @@ class _Builder:
                 (self.part_nodes[part_id] if part_id else self.loose).append(line)
                 self.registry[name] = port_id
             return name
+        assert part_id is not None   # garanti : sans part ni port, l'extremite est deja traitee plus haut
         name, new = self._node(("part", part_id))  # connexion directe sur la part
         if new:
             self.part_nodes[part_id].append(
@@ -80,7 +82,7 @@ def build_exchange_dot(rows: Iterable[dict], ports_by_id: dict[str, dict] | None
     """Retourne (dot, registre noeud->id) pour une liste de lignes ConnectorExtractor."""
     b = _Builder(ports_by_id)
     for row in rows:
-        s, t = b.endpoint(row, "source"), b.endpoint(row, "target")
+        s, t = b.endpoint(row, "end1"), b.endpoint(row, "end2")
         directed = bool(row.get("directed"))
         arrow = "normal" if directed else "none"
         label = row.get("name") or "(connecteur sans nom)"
@@ -114,22 +116,26 @@ def build_exchange_dot(rows: Iterable[dict], ports_by_id: dict[str, dict] | None
 
 
 def build_overview_dot(rows: Iterable[dict], rankdir: str = "LR") -> str:
-    """Vue d'ensemble : une arete par couple de Parts, etiquetee par le nombre de connecteurs."""
+    """Vue d'ensemble : une arete par couple de Parts, etiquetee par le nombre de connecteurs.
+
+    Fleche uniquement pour les flux orientes ; les connexions non orientees sont regroupees sans fleche.
+    """
     pairs: Counter = Counter()
     names: dict[str, str] = {}
     for r in rows:
-        if not r.get("is_flow") or r.get("n_ends") != 2:
-            continue
-        s, t = r.get("source_part_id"), r.get("target_part_id")
+        s, t = r.get("end1_part_id"), r.get("end2_part_id")
         if not s or not t:
             continue
-        names[s], names[t] = r.get("source_part_name") or s, r.get("target_part_name") or t
-        pairs[(s, t)] += 1
+        names[s], names[t] = r.get("end1_part_name") or s, r.get("end2_part_name") or t
+        directed = bool(r.get("directed"))
+        key = (s, t, True) if directed else (*sorted((s, t)), False)
+        pairs[key] += 1
     ids = {pid: f"p{i}" for i, pid in enumerate(names)}
     out = ["digraph G {", f"  rankdir={rankdir};",
            '  node [fontname="Helvetica", shape=box, style="rounded,filled", '
-           f'fillcolor="{PART_FILL}"]; edge [fontname="Helvetica", fontsize=9, arrowhead=none];']
+           f'fillcolor="{PART_FILL}"]; edge [fontname="Helvetica", fontsize=9];']
     out += [f"  {n} [label={_q(names[pid])}];" for pid, n in ids.items()]
-    out += [f'  {ids[s]} -> {ids[t]} [label="{c}"];' for (s, t), c in pairs.items()]
+    for (s, t, directed), c in pairs.items():
+        out.append(f'  {ids[s]} -> {ids[t]} [label="{c}", arrowhead={"normal" if directed else "none"}];')
     out.append("}")
     return "\n".join(out)

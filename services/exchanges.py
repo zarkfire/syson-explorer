@@ -15,13 +15,15 @@ def exchanges_between(index: ModelIndex, part_a: str, part_b: str,
 
     out = []
     for r in cached_rows(index, "connectors"):
-        if not r.get("is_flow") or r.get("n_ends") != 2:
-            continue
-        s, t = r.get("source_part_id"), r.get("target_part_id")
+        s, t = r.get("end1_part_id"), r.get("end2_part_id")
         if match(s, part_a) and match(t, part_b):
-            out.append({**r, "orientation": "A->B"})
+            orientation = "A->B"
         elif match(s, part_b) and match(t, part_a):
-            out.append({**r, "orientation": "B->A"})
+            orientation = "B->A"
+        else:
+            continue
+        # Un sens n'existe que pour les flux ; sinon l'ordre des extremites ne signifie rien.
+        out.append({**r, "orientation": orientation if r.get("directed") else "non oriente"})
     return out
 
 
@@ -29,23 +31,30 @@ def connectors_of_part(index: ModelIndex, part_id: str, include_descendants: boo
     def m(pid):
         return bool(pid) and (index.is_within(pid, part_id) if include_descendants else pid == part_id)
     return [r for r in cached_rows(index, "connectors")
-            if m(r.get("source_part_id")) or m(r.get("target_part_id"))]
+            if m(r.get("end1_part_id")) or m(r.get("end2_part_id"))]
 
 
 def n2_matrix(rows: list[dict]):
-    """Matrice N2 : lignes = Part source, colonnes = Part destination, valeur = nb de connecteurs.
+    """Matrice N2 : valeur = nombre de connecteurs entre la Part de la ligne et celle de la colonne.
 
+    Flux orientes : compte uniquement dans le sens defini (end1 -> end2).
+    Connexions non orientees : comptees dans les deux sens (aucun sens n'est defini dans le modele).
     Seuls les connecteurs dont les deux Parts sont resolues sont comptes.
     """
     import pandas as pd
 
-    pairs = [(r["source_part_name"] or r["source_part_id"], r["target_part_name"] or r["target_part_id"])
-             for r in rows if r.get("is_flow") and r.get("n_ends") == 2
-             and r.get("source_resolved") and r.get("target_resolved")
-             and r.get("source_part_id") and r.get("target_part_id")]
+    pairs: list[tuple[str, str]] = []
+    for r in rows:
+        if not (r.get("end1_part_id") and r.get("end2_part_id")):
+            continue
+        a = r["end1_part_name"] or r["end1_part_id"]
+        b = r["end2_part_name"] or r["end2_part_id"]
+        pairs.append((a, b))
+        if not r.get("directed") and a != b:
+            pairs.append((b, a))
     if not pairs:
         return pd.DataFrame()
-    df = pd.DataFrame(pairs, columns=["source", "destination"])
-    m = df.pivot_table(index="source", columns="destination", aggfunc="size", fill_value=0)
+    df = pd.DataFrame(pairs, columns=["ligne", "colonne"])
+    m = df.pivot_table(index="ligne", columns="colonne", aggfunc="size", fill_value=0)
     names = sorted(set(m.index) | set(m.columns))
     return m.reindex(index=names, columns=names, fill_value=0)

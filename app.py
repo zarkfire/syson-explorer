@@ -1,7 +1,7 @@
-"""Point d'entree Streamlit : streamlit run app.py  (etape 2 : connexion + exploration de base)."""
+"""Point d'entree Streamlit : `streamlit run app.py` (6 onglets : connexion a diagnostic)."""
 from __future__ import annotations
 
-import logging
+from typing import Any
 
 import pandas as pd
 import streamlit as st
@@ -14,6 +14,7 @@ from models.element import Element, type_counts
 from ui.analysis import render_exchanges, render_parts
 from ui.compat import show_df
 from ui.diagnostic import render_diagnostic
+from ui.state import begin_run, fetch_elements, refresh_model, render_status
 from ui.extraction import render_extraction
 from ui.connection import connection_form
 
@@ -21,6 +22,7 @@ if get_script_run_ctx() is None:
     raise SystemExit("Cette application se lance avec :  streamlit run app.py")
 
 setup_logging()
+begin_run()
 st.set_page_config(page_title="Explorateur SysML v2", layout="wide")
 st.title("Explorateur SysML v2 - SysON")
 
@@ -48,13 +50,14 @@ def render_explore():
         st.session_state["project_id"] = pid
         st.session_state["project_name"] = choice.split("  [")[0]
         if st.button("Rafraichir les donnees"):
-            client.clear_cache()
-            st.session_state.pop(f"index:{pid}", None)
-        elements = client.list_elements(pid)
+            refresh_model(client)         # cache du client + index des onglets 3 a 6
+            st.rerun()
+        elements = fetch_elements(client, pid)
     except SysonError as e:
         st.error(str(e))
         return
 
+    render_status(client, pid, "refresh_explore", button=False)   # bouton deja present ci-dessus
     st.caption(f"{len(elements)} element(s) - commit unique (id = id du projet, selon la doc SysON)")
     counts = type_counts(elements)
     c1, c2 = st.columns([1, 2])
@@ -63,8 +66,8 @@ def render_explore():
     rows = []
     for raw in elements:
         try:
-            e = Element.model_validate(raw)
-            rows.append({"nom": e.label, "@type": e.type, "@id": e.id})
+            el = Element.model_validate(raw)
+            rows.append({"nom": el.label, "@type": el.type, "@id": el.id})
         except Exception:  # element sans @type/@id : on le signale au lieu de l'ignorer
             rows.append({"nom": "(element non conforme)", "@type": "?", "@id": str(raw)[:60]})
     df = pd.DataFrame(rows)
@@ -81,7 +84,7 @@ with tab_explore:
     render_explore()
 
 
-def _needs_project() -> tuple | None:
+def _needs_project() -> tuple[Any, str] | None:
     client, pid = st.session_state.get("client"), st.session_state.get("project_id")
     if client is None or pid is None:
         st.info("Connecte-toi puis choisis un projet dans l'onglet Exploration.")

@@ -7,12 +7,13 @@ from export.exporters import safe_name, to_csv, to_csv_zip, to_excel, to_frame, 
 from extractors.packages import PackageExtractor
 from extractors.parts import PartExtractor
 from models.index import is_relationship
-from services.extraction import CORE_DATASETS, Scope, available_datasets, extract_scope
+from services.extraction import Scope, available_datasets, extract_scope
 from ui.analysis import load_index
 from ui.compat import show_df
+from ui.state import render_status
 
 LABELS = {"parts": "Parts", "ports": "Ports", "connectors": "Connecteurs",
-          "exchanges": "Echanges (Part/Port source -> destination)", "packages": "Packages",
+          "exchanges": "Echanges (extremite 1 / extremite 2)", "packages": "Packages",
           "interfaces": "Interfaces", "item_definitions": "Item Definitions",
           "requirements": "Requirements", "actions": "Actions", "states": "States",
           "allocations": "Allocations", "associations": "Associations"}
@@ -26,10 +27,11 @@ def render_extraction(client, project_id: str, project_name: str = "") -> None:
     idx = load_index(client, project_id)
     if idx is None:
         return
+    render_status(client, project_id, "refresh_extraction")
     chosen = st.multiselect("Donnees a extraire", available_datasets(),
                             default=["parts", "ports", "connectors"], format_func=label)
-    present = sorted({e.get("@type") for e in idx.elements if e.get("@type")
-                      and not is_relationship(e.get("@type"))})
+    present = sorted({str(e["@type"]) for e in idx.elements
+                      if e.get("@type") and not is_relationship(e["@type"])})
     extra = st.multiselect("Autres types presents dans le modele (extraction generique)",
                            [f"type:{t}" for t in present], format_func=label)
     chosen = chosen + extra
@@ -60,7 +62,7 @@ def render_extraction(client, project_id: str, project_name: str = "") -> None:
         st.warning(f"{meta['unresolved_connectors']} connecteur(s) avec extremite(s) non resolue(s) "
                    "(signalees dans les colonnes *_note).")
     tabs = st.tabs([label(k).split(" (")[0] for k in payload["data"]])
-    for tab, (name, rows) in zip(tabs, payload["data"].items()):
+    for tab, rows in zip(tabs, payload["data"].values(), strict=True):
         with tab:
             if rows:
                 show_df(to_frame(rows))

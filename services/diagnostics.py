@@ -6,6 +6,7 @@ sans deviner : tout est calcule a partir des donnees recues.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Callable
 
 from config import schema
 from extractors.base import cached_rows
@@ -37,6 +38,70 @@ def _dangling(index: ModelIndex) -> Counter:
     return out
 
 
+def _check_parts(types: Counter, add: Callable[[str, str], None]) -> int:
+    part_types = schema.get("part_types")
+    n_parts = sum(types.get(t, 0) for t in part_types)
+    if n_parts == 0:
+        add("error", "Aucune Part trouvee avec les types " + ", ".join(part_types) +
+            ". Types presents : " + ", ".join(t for t, _ in types.most_common(10)) +
+            ". Ajuste 'part_types' dans config/schema_overrides.json.")
+    else:
+        add("ok", f"{n_parts} Part(s) (usages + definitions) trouvee(s).")
+
+    return n_parts
+
+
+def _check_connectors(index: ModelIndex, types: Counter, add: Callable[[str, str], None]) -> None:
+    conns = cached_rows(index, "connectors")
+    ctypes = set(schema.get("connector_types"))
+    candidates = sorted(t for t in types if t not in ctypes and not is_relationship(t)
+                        and any(h in t for h in CONNECTOR_HINTS))
+    if not conns:
+        add("warning", "Aucun connecteur extrait."
+            + (f" Types ressemblant a des connecteurs presents mais non reconnus : {', '.join(candidates)}"
+               f" -> les ajouter a 'connector_types'." if candidates else ""))
+    else:
+        two = sum(1 for c in conns if c["n_ends"] >= 2)
+        resolved = sum(1 for c in conns if c.get("end1_resolved") and c.get("end2_resolved"))
+        lvl = "ok" if resolved == len(conns) else ("warning" if resolved else "error")
+        add(lvl, f"{len(conns)} connecteur(s) : {two} avec >=2 extremites, {resolved} entierement resolu(s).")
+        if two < len(conns):
+            with_keys = sum(1 for e in index.elements if e.get("@type") in ctypes
+                            and any(k in e for k in schema.get("connector_end_keys")
+                                    + schema.get("connector_source_target_keys")))
+            add("warning", f"{len(conns) - two} connecteur(s) avec moins de 2 extremites ; "
+                f"{with_keys} portent un champ d'extremite connu. Verifie 'connector_end_keys' "
+                f"avec les cles listees dans keys_by_type.")
+        reasons = Counter(c.get(f"{s}_note") for c in conns for s in ("end1", "end2")
+                          if c.get(f"{s}_note") and not c.get(f"{s}_resolved"))
+        for r, k in reasons.most_common(3):
+            add("info", f"{k} extremite(s) non resolue(s) : {r}")
+    if candidates and conns:
+        add("info", f"Types possiblement connecteurs non pris en compte : {', '.join(candidates)}.")
+
+
+
+def _check_ports(index: ModelIndex, n_parts: int, add: Callable[[str, str], None]) -> None:
+    ports = cached_rows(index, "ports")
+    if n_parts and not ports:
+        add("info", "Aucun port extrait (ou le modele n'en contient pas).")
+    elif ports:
+        no_dir = sum(1 for p in ports if p["direction"] == "non renseigne")
+        add("info", f"{len(ports)} port(s) ; direction non renseignee pour {no_dir}.")
+
+
+def _check_references(index: ModelIndex, add: Callable[[str, str], None]) -> Counter:
+    dangling = _dangling(index)
+    if dangling:
+        total = sum(dangling.values())
+        top = ", ".join(f"{t}.{k} x{c}" for (t, k), c in dangling.most_common(5))
+        add("warning", f"{total} reference(s) vers des elements absents du modele (non resolues) : {top}.")
+    else:
+        add("ok", "Toutes les references {'@id': ...} pointent vers un element present.")
+
+    return dangling
+
+
 def diagnose(index: ModelIndex, include_samples: bool = False, total_input: int | None = None) -> dict:
     n = len(index.elements)
     types = Counter(e.get("@type", "?") for e in index.elements)
@@ -57,60 +122,12 @@ def diagnose(index: ModelIndex, include_samples: bool = False, total_input: int 
     if types.get("?"):
         add("warning", f"{types['?']} element(s) sans '@type'.")
 
-    # Parts
     part_types = schema.get("part_types")
-    n_parts = sum(types.get(t, 0) for t in part_types)
-    if n_parts == 0:
-        add("error", "Aucune Part trouvee avec les types " + ", ".join(part_types) +
-            ". Types presents : " + ", ".join(t for t, _ in types.most_common(10)) +
-            ". Ajuste 'part_types' dans config/schema_overrides.json.")
-    else:
-        add("ok", f"{n_parts} Part(s) (usages + definitions) trouvee(s).")
-
-    # Connecteurs
-    conns = cached_rows(index, "connectors")
+    n_parts = _check_parts(types, add)
+    _check_connectors(index, types, add)
     ctypes = set(schema.get("connector_types"))
-    candidates = sorted(t for t in types if t not in ctypes and not is_relationship(t)
-                        and any(h in t for h in CONNECTOR_HINTS))
-    if not conns:
-        add("warning", "Aucun connecteur extrait."
-            + (f" Types ressemblant a des connecteurs presents mais non reconnus : {', '.join(candidates)}"
-               f" -> les ajouter a 'connector_types'." if candidates else ""))
-    else:
-        two = sum(1 for c in conns if c["n_ends"] >= 2)
-        resolved = sum(1 for c in conns if c.get("source_resolved") and c.get("target_resolved"))
-        lvl = "ok" if resolved == len(conns) else ("warning" if resolved else "error")
-        add(lvl, f"{len(conns)} connecteur(s) : {two} avec >=2 extremites, {resolved} entierement resolu(s).")
-        if two < len(conns):
-            with_keys = sum(1 for e in index.elements if e.get("@type") in ctypes
-                            and any(k in e for k in schema.get("connector_end_keys")
-                                    + schema.get("connector_source_target_keys")))
-            add("warning", f"{len(conns) - two} connecteur(s) avec moins de 2 extremites ; "
-                f"{with_keys} portent un champ d'extremite connu. Verifie 'connector_end_keys' "
-                f"avec les cles listees dans keys_by_type.")
-        reasons = Counter(c.get(f"{s}_note") for c in conns for s in ("source", "target")
-                          if c.get(f"{s}_note") and not c.get(f"{s}_resolved"))
-        for r, k in reasons.most_common(3):
-            add("info", f"{k} extremite(s) non resolue(s) : {r}")
-    if candidates and conns:
-        add("info", f"Types possiblement connecteurs non pris en compte : {', '.join(candidates)}.")
-
-    # Ports
-    ports = cached_rows(index, "ports")
-    if n_parts and not ports:
-        add("info", "Aucun port extrait (ou le modele n'en contient pas).")
-    elif ports:
-        no_dir = sum(1 for p in ports if p["direction"] == "non renseigne")
-        add("info", f"{len(ports)} port(s) ; direction non renseignee pour {no_dir}.")
-
-    # References orphelines
-    dangling = _dangling(index)
-    if dangling:
-        total = sum(dangling.values())
-        top = ", ".join(f"{t}.{k} x{c}" for (t, k), c in dangling.most_common(5))
-        add("warning", f"{total} reference(s) vers des elements absents du modele (non resolues) : {top}.")
-    else:
-        add("ok", "Toutes les references {'@id': ...} pointent vers un element present.")
+    _check_ports(index, n_parts, add)
+    dangling = _check_references(index, add)
 
     report = {
         "n_elements": n,

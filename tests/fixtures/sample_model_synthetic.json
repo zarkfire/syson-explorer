@@ -94,9 +94,6 @@
    },
    {
     "@id": "c2"
-   },
-   {
-    "@id": "c3"
    }
   ]
  },
@@ -251,70 +248,5 @@
   "referencedFeature": {
    "@id": "ghost"
   }
- },
- {
-  "@id": "c3",
-  "@type": "FlowConnectionUsage",
-  "declaredName": "flow1",
-  "connectorEnd": [
-   {
-    "@id": "c3e1"
-   },
-   {
-    "@id": "c3e2"
-   }
-  ]
- },
- {
-  "@id": "c3e1",
-  "@type": "ReferenceUsage",
-  "ownedReferenceSubsetting": {
-   "@id": "c3r1"
-  }
- },
- {
-  "@id": "c3r1",
-  "@type": "ReferenceSubsetting",
-  "referencedFeature": {
-   "@id": "c3f1"
-  }
- },
- {
-  "@id": "c3f1",
-  "@type": "Feature",
-  "chainingFeature": [
-   {
-    "@id": "sensor1"
-   },
-   {
-    "@id": "dataOut"
-   }
-  ]
- },
- {
-  "@id": "c3e2",
-  "@type": "ReferenceUsage",
-  "ownedReferenceSubsetting": {
-   "@id": "c3r2"
-  }
- },
- {
-  "@id": "c3r2",
-  "@type": "ReferenceSubsetting",
-  "referencedFeature": {
-   "@id": "c3f2"
-  }
- },
- {
-  "@id": "c3f2",
-  "@type": "Feature",
-  "chainingFeature": [
-   {
-    "@id": "ctrl"
-   },
-   {
-    "@id": "dataIn"
-   }
-  ]
  }
 ]

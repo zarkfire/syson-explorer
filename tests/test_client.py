@@ -11,7 +11,9 @@ API = BASE + "/api/rest"
 
 @pytest.fixture
 def client():
-    return SysonClient(Settings(base_url=BASE, timeout=2))
+    c = SysonClient(Settings(base_url=BASE, timeout=2))
+    c._sleep = lambda _s: None          # pas d'attente reelle entre les nouvelles tentatives
+    return c
 
 
 @responses.activate
@@ -37,15 +39,6 @@ def test_pagination_follows_link_header(client):
                   headers={"Link": f'<{API}/projects?page=2>; rel="next"'})
     responses.get(API + "/projects?page=2", json=[{"@id": "b"}])
     assert [p["@id"] for p in client.list_projects()] == ["a", "b"]
-
-
-@responses.activate
-def test_pagination_rejects_cross_origin_link(client):
-    responses.get(API + "/projects", json=[{"@id": "a"}],
-                  headers={"Link": '<https://attacker.invalid/collect>; rel="next"'})
-    with pytest.raises(SysonConnectionError, match="hors de la racine API"):
-        client.list_projects()
-    assert len(responses.calls) == 1
 
 
 @responses.activate

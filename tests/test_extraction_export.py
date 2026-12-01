@@ -25,7 +25,7 @@ def names(rows):
 def test_model_scope_counts(idx):
     p = extract_scope(idx, ["parts", "ports", "connectors", "exchanges", "packages"])
     c = p["metadata"]["counts"]
-    assert c["connectors"] == 3 and c["exchanges"] == 1 and c["packages"] == 1
+    assert c["connectors"] == 2 and c["exchanges"] == 1 and c["packages"] == 1
     assert p["metadata"]["unresolved_connectors"] == 1      # c2 a une extremite non resolue
 
 
@@ -48,7 +48,7 @@ def test_part_scope_with_and_without_descendants(idx):
 
 def test_connector_in_part_scope_via_endpoint(idx):
     p = extract_scope(idx, ["connectors", "exchanges"], Scope("part", "sensor1"))
-    assert {"c1", "flow1"} <= names(p["data"]["connectors"])
+    assert "c1" in names(p["data"]["connectors"])
 
 
 def test_unknown_dataset_rejected(idx):
@@ -74,5 +74,5 @@ def test_excel_sheets_and_content(idx):
     assert wb.sheetnames == ["Metadonnees", "Parts", "Connecteurs", "Echanges"]
     ws = wb["Echanges"]
     header = [c.value for c in ws[1]]
-    assert "source_port_name" in header and ws.freeze_panes == "A2"
+    assert "end1_port_name" in header and ws.freeze_panes == "A2"
     assert ws.max_row == 2                                   # en-tete + 1 echange resolu

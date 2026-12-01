@@ -1,5 +1,17 @@
 # Pistes d'amelioration
 
+## Etat apres la v1.1
+Fait : 1.2 rafraichissement reel, 1.3 sens des echanges, 1.4 resilience reseau, 1.6 hygiene (ruff/mypy, tests CLI),
+2.2 progression et etat du cache, outillage de 1.1 (`record_fixture.py`).
+**En attente de tes donnees reelles** : 1.1 (validation), 1.5 (contexte definition/usage et heritage).
+Suite prevue (a valider) : 2.1 reruns rapides (exports a la demande), 2.3 arborescence + fiche element,
+3.1 model checker, 3.2/3.3 connectivite et chemins indirects.
+
+## Statut (v1.1)
+Fait : 1.2 rafraichissement reel, 1.3 sens honnete, 1.4 resilience reseau, 1.6 hygiene + tests CLI, 2.2 progression
+et etat du cache, outillage de 1.1 (`record_fixture.py`). **A faire pour clore 1.1** : fournir un export reel.
+Non commence : 1.5 (contexte definition/usage), 2.1 (rerun rapide), 2.3 a 2.7, priorites 3 et 4.
+
 Classees par valeur / effort estimes. Rien ici n'est implemente sauf mention contraire.
 
 ## Priorite : validation sur donnees reelles

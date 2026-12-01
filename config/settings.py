@@ -21,7 +21,10 @@ class Settings(BaseModel):
     timeout: float = Field(default=15.0, gt=0)
     verify_ssl: bool = True
     page_size: Optional[int] = None  # None = ne pas envoyer de parametre de pagination
-    cache_ttl: float = 300.0
+    cache_ttl: float = Field(default=300.0, ge=0)
+    retries: int = Field(default=3, ge=0, le=10)             # nouvelles tentatives (GET uniquement)
+    backoff: float = Field(default=0.5, ge=0)                # delai initial, double a chaque tentative
+    bulk_timeout: float = Field(default=120.0, gt=0)         # timeout des gros chargements (/elements)
 
     @property
     def api_root(self) -> str:
@@ -34,17 +37,19 @@ class Settings(BaseModel):
             return v if v not in (None, "") else None
 
         data: dict = {}
-        if get("SYSON_BASE_URL"):
-            data["base_url"] = get("SYSON_BASE_URL")
-        if get("SYSON_AUTH_MODE"):
-            data["auth_mode"] = get("SYSON_AUTH_MODE")
-        for key, env in (("token", "SYSON_TOKEN"), ("username", "SYSON_USERNAME"),
+        for key, env in (("base_url", "SYSON_BASE_URL"), ("auth_mode", "SYSON_AUTH_MODE"),
+                         ("token", "SYSON_TOKEN"), ("username", "SYSON_USERNAME"),
                          ("password", "SYSON_PASSWORD")):
-            data[key] = get(env)
-        if get("SYSON_TIMEOUT"):
-            data["timeout"] = float(get("SYSON_TIMEOUT"))
-        if get("SYSON_VERIFY_SSL"):
-            data["verify_ssl"] = get("SYSON_VERIFY_SSL").lower() != "false"
-        if get("SYSON_PAGE_SIZE"):
-            data["page_size"] = int(get("SYSON_PAGE_SIZE"))
+            value = get(env)
+            if value is not None:
+                data[key] = value
+        for key, env, cast in (("timeout", "SYSON_TIMEOUT", float), ("page_size", "SYSON_PAGE_SIZE", int),
+                               ("cache_ttl", "SYSON_CACHE_TTL", float), ("retries", "SYSON_RETRIES", int),
+                               ("backoff", "SYSON_BACKOFF", float), ("bulk_timeout", "SYSON_BULK_TIMEOUT", float)):
+            value = get(env)
+            if value is not None:
+                data[key] = cast(value)
+        verify = get("SYSON_VERIFY_SSL")
+        if verify is not None:
+            data["verify_ssl"] = verify.lower() != "false"
         return cls(**data)

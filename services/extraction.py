@@ -4,13 +4,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-import extractors.connectors, extractors.generic, extractors.packages  # noqa: F401
-import extractors.parts, extractors.ports  # noqa: F401
+import extractors.connectors
+import extractors.generic
+import extractors.packages  # noqa: F401
+import extractors.parts
+import extractors.ports  # noqa: F401
 from config import schema
 from extractors.base import cached_rows
 from models.index import ModelIndex
 
-TOOL_VERSION = "1.0"
+TOOL_VERSION = "1.1"
 CORE_DATASETS = ["parts", "ports", "connectors", "exchanges", "packages"]
 
 
@@ -20,9 +23,10 @@ def available_datasets() -> list[str]:
 
 
 DATASETS = available_datasets()
-EXCHANGE_COLS = ["id", "name", "@type", "directed", "item",
-                 "source_part_name", "source_port_name", "target_part_name", "target_port_name",
-                 "source_part_id", "source_port_id", "target_part_id", "target_port_id"]
+EXCHANGE_COLS = ["id", "name", "@type", "directed", "sens", "item",
+                 "end1_part_name", "end1_port_name", "end1_port_direction",
+                 "end2_part_name", "end2_port_name", "end2_port_direction",
+                 "end1_part_id", "end1_port_id", "end2_part_id", "end2_port_id"]
 
 
 @dataclass
@@ -48,7 +52,7 @@ def _in_scope(index: ModelIndex, scope: Scope, el_id: str | None) -> bool:
     if el_id == scope.element_id:
         return True
     p = index.real_parent(el_id)
-    return bool(p) and p["@id"] == scope.element_id
+    return p is not None and p["@id"] == scope.element_id
 
 
 def extract_scope(index: ModelIndex, datasets: list[str], scope: Scope | None = None,
@@ -62,7 +66,7 @@ def extract_scope(index: ModelIndex, datasets: list[str], scope: Scope | None = 
 
     connectors_all = cached_rows(index, "connectors")
     connectors = [r for r in connectors_all
-                  if ok(r["id"]) or ok(r.get("source_part_id")) or ok(r.get("target_part_id"))]
+                  if ok(r["id"]) or ok(r.get("end1_part_id")) or ok(r.get("end2_part_id"))]
     data: dict[str, list[dict]] = {}
     for ds in datasets:
         if ds == "ports":
@@ -73,10 +77,9 @@ def extract_scope(index: ModelIndex, datasets: list[str], scope: Scope | None = 
             data[ds] = connectors
         elif ds == "exchanges":
             data[ds] = [{k: r.get(k) for k in EXCHANGE_COLS} for r in connectors
-                        if r.get("is_flow") and r.get("n_ends") == 2
-                        and r.get("source_resolved") and r.get("target_resolved")]
+                        if r.get("end1_part_id") and r.get("end2_part_id")]
     unresolved = [r["id"] for r in connectors
-                  if not (r.get("source_resolved") and r.get("target_resolved"))]
+                  if not (r.get("end1_resolved") and r.get("end2_resolved"))]
     meta = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "tool_version": TOOL_VERSION,
