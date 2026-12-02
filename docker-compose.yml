@@ -1,0 +1,23 @@
+
+services:
+  syson-explorer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: v1.1
+
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:8501:8501"
+
+    env_file:
+      - .env
+
+    environment:
+      SYSON_BASE_URL: ${SYSON_BASE_URL:-http://host.docker.internal:8080}
+
+    volumes:
+      - ./logs:/app/logs
+
