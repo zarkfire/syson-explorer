@@ -9,6 +9,7 @@ import streamlit as st
 from services.diagnostics import diagnose
 from ui.analysis import load_index
 from ui.compat import show_df
+from ui.model_check import render_model_check
 from ui.state import render_status
 
 ICON = {"ok": st.success, "info": st.info, "warning": st.warning, "error": st.error}
@@ -42,3 +43,4 @@ def render_diagnostic(client, project_id: str) -> None:
                        json.dumps(rep, indent=2, ensure_ascii=False, default=str).encode("utf-8"),
                        "diagnostic_syson.json", "application/json")
     st.caption("Ce rapport permet d'ajuster `config/schema_overrides.json` (voir README) sans modifier le code.")
+    render_model_check(idx, project_id)

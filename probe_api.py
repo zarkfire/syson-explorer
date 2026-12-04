@@ -25,6 +25,7 @@ SAMPLE_TYPES = ["PartDefinition", "PartUsage", "PortDefinition", "PortUsage",
 
 
 def dump(out: Path, name: str, data) -> None:
+    out.mkdir(parents=True, exist_ok=True)       # cree seulement quand on ecrit vraiment
     (out / name).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"  -> {out / name}")
 
@@ -43,7 +44,6 @@ def main() -> int:
         settings.base_url = args.url
     client = SysonClient(settings)
     out = Path(args.out)
-    out.mkdir(exist_ok=True)
 
     try:
         projects = client.list_projects(use_cache=False)

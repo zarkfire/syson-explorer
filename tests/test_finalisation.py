@@ -106,3 +106,24 @@ def test_n2_matrix(elements):
     # c1 n'est pas oriente : compte dans les deux sens ; c2 (non resolu) est exclu
     assert m.loc["sensor1", "ctrl"] == 1 and m.loc["ctrl", "sensor1"] == 1
     assert n2_matrix([]).empty
+
+
+def test_selection_scope_and_annotations(elements):
+    from services.extraction import Scope
+    idx = ModelIndex(elements)
+    sel = extract_scope(idx, ["parts", "ports"], Scope("selection", element_ids=("sensor1", "ctrl")))
+    assert {r["name"] for r in sel["data"]["parts"]} == {"sensor1", "ctrl"}
+    assert sel["metadata"]["scope"] == "selection de 2 element(s)"
+    direct = extract_scope(idx, ["parts"], Scope("selection", element_ids=("sys",), include_descendants=False))
+    assert {r["name"] for r in direct["data"]["parts"]} == {"system", "sensor1", "ctrl"}
+    empty = extract_scope(idx, ["parts"], Scope("selection", element_ids=()))
+    assert empty["data"]["parts"] == []                                   # jamais "tout" par erreur
+
+    ann = {"sensor1": {"status": "anomalie", "tags": ["a", "b"], "comment": "voir"}}
+    p = extract_scope(idx, ["parts"], annotations=ann)
+    row = next(r for r in p["data"]["parts"] if r["id"] == "sensor1")
+    assert (row["annotation_status"], row["annotation_tags"], row["annotation_comment"]) == ("anomalie", "a; b", "voir")
+    assert next(r for r in p["data"]["parts"] if r["id"] == "ctrl")["annotation_status"] == ""
+    assert p["metadata"]["local_annotations_included"] is True
+    assert "annotation_status" not in cached_rows(idx, "parts")[0]          # cache non pollue
+    assert "annotation_status" not in extract_scope(idx, ["parts"])["data"]["parts"][0]

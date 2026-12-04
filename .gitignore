@@ -6,3 +6,4 @@ logs/
 probe_output/
 extract_output/
 config/schema_overrides.json
+local_data/

@@ -139,3 +139,48 @@ def build_overview_dot(rows: Iterable[dict], rankdir: str = "LR") -> str:
         out.append(f'  {ids[s]} -> {ids[t]} [label="{c}", arrowhead={"normal" if directed else "none"}];')
     out.append("}")
     return "\n".join(out)
+
+
+def build_neighborhood_dot(index, center: str, edges: Iterable, nodes: Iterable[str], rankdir: str = "LR") -> str:
+    """Voisinage d'un element : noeuds = elements (nom + type), aretes = relations (pointilles = references)."""
+    ids = {n: f"n{i}" for i, n in enumerate(sorted(nodes))}
+    out = ["digraph G {", f"  rankdir={rankdir}; nodesep=0.35; ranksep=0.8;",
+           '  node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fillcolor="#ffffff"];',
+           '  edge [fontname="Helvetica", fontsize=9];']
+    for node, name in ids.items():
+        el = index.by_id.get(node) or {}
+        label = f"{index.name(el) or '(sans nom)'}\n{el.get('@type', '?')}"
+        extra = f', fillcolor="{CONN_FILL}", penwidth=2' if node == center else ""
+        out.append(f"  {name} [label={_q(label)}, tooltip={_q(node)}{extra}];")
+    for e in edges:
+        if e.src in ids and e.dst in ids:
+            style = "dashed" if e.kind == "reference" else "solid"
+            out.append(f"  {ids[e.src]} -> {ids[e.dst]} [label={_q(e.label)}, style={style}];")
+    out.append("}")
+    return "\n".join(out)
+
+
+def build_paths_dot(paths: Iterable, src: str, dst: str, rankdir: str = "LR") -> str:
+    """Chemins de communication entre Parts : fleche seulement pour un sens defini (flux)."""
+    ids: dict[str, str] = {}
+    labels: dict[str, str] = {}
+    edges: dict[tuple[str, str, str], bool] = {}
+    for p in paths:
+        for h in p.hops:
+            for pid, pname in ((h.from_id, h.from_part), (h.to_id, h.to_part)):
+                ids.setdefault(pid, f"n{len(ids)}")
+                labels[pid] = pname
+            key = (h.from_id, h.to_id, h.connector_id)
+            if h.directed or (h.to_id, h.from_id, h.connector_id) not in edges:
+                edges[key] = h.directed
+    out = ["digraph G {", f"  rankdir={rankdir}; nodesep=0.5; ranksep=1.0;",
+           '  node [fontname="Helvetica", shape=box, style="rounded,filled", fillcolor="#eef3fb"];',
+           '  edge [fontname="Helvetica", fontsize=9];']
+    for pid, n in ids.items():
+        extra = f', fillcolor="{CONN_FILL}", penwidth=2' if pid in (src, dst) else ""
+        out.append(f"  {n} [label={_q(labels[pid])}{extra}];")
+    names = {h.connector_id: h.connector_name for p in paths for h in p.hops}
+    for (a, b, cid), directed in edges.items():
+        out.append(f'  {ids[a]} -> {ids[b]} [label={_q(names[cid])}, arrowhead={"normal" if directed else "none"}];')
+    out.append("}")
+    return "\n".join(out)

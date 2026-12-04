@@ -1,5 +1,11 @@
 # Pistes d'amelioration
 
+## Etat apres la v1.2
+Fait : Explorateur (arbre, fiche, relations, historique, graphe), chemins indirects, controle de coherence a gravites.
+Prochaines etapes proposees : traçabilite des exigences (champs `satisfy`/`verify` a confirmer sur tes donnees),
+comparaison d'instantanes (SysON n'a pas de versionnement), rapports Excel/PDF, vues Actions/States,
+navigation par pages (reruns plus rapides), analyse d'impact et de reutilisation des definitions.
+
 ## Etat apres la v1.1
 Fait : 1.2 rafraichissement reel, 1.3 sens des echanges, 1.4 resilience reseau, 1.6 hygiene (ruff/mypy, tests CLI),
 2.2 progression et etat du cache, outillage de 1.1 (`record_fixture.py`).

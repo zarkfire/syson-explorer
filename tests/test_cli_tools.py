@@ -48,10 +48,12 @@ def test_extract_cli_part_scope(fake_syson, monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("main,extra", [(probe_api.main, []), (extract_cli.main, []),
                                         (record_fixture.main, ["--name", "x"])])
-def test_tools_fail_cleanly_when_server_is_down(main, extra, monkeypatch, capsys):
+def test_tools_fail_cleanly_when_server_is_down(main, extra, monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("SYSON_RETRIES", "0")
+    monkeypatch.chdir(tmp_path)                       # les defauts ecrivent dans le dossier courant
     assert run(main, monkeypatch, "--url", "http://127.0.0.1:1", *extra) == 1
     assert "Erreur" in capsys.readouterr().out
+    assert not [p for p in tmp_path.iterdir() if p.name != "logs"]     # aucun dossier de sortie parasite
 
 
 def test_record_fixture_anonymizes_and_replays(fake_syson, monkeypatch, tmp_path):

@@ -7,6 +7,11 @@ extend-exclude = [".venv", "probe_output", "extract_output"]
 select = ["E", "F", "W", "B", "C90"]
 ignore = ["E501"]          # longueur : geree par le formateur ; les chaines francaises longues sont tolerees
 
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E702"]               # tests : instructions courtes sur une ligne tolerees
+"services/query.py" = ["C901"]     # modules arrives hors du lot v1.1 : complexite connue,
+"models/relations.py" = ["C901"]   # a refactorer separement (non reecrits ici)
+
 [tool.ruff.lint.mccabe]
 max-complexity = 15
 

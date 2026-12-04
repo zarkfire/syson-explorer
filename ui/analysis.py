@@ -13,6 +13,7 @@ import extractors.ports  # noqa: F401
 from extractors.base import cached_rows
 from models.index import ModelIndex
 from ui.compat import show_df
+from ui.paths import render_paths
 from ui.state import INDEX_PREFIX, fetch_elements, render_status
 from visualization.graph import build_exchange_dot, build_overview_dot
 from services.exchanges import connectors_of_part, exchanges_between, n2_matrix
@@ -92,8 +93,11 @@ def render_exchanges(client, project_id: str) -> None:
     labels = {p["path"]: p["id"] for p in parts}
     ports_by_id = {p["id"]: p for p in cached_rows(idx, "ports")}
 
-    mode = st.radio("Vue", ["Entre deux Parts", "Voisinage d'une Part", "Vue d'ensemble"],
+    mode = st.radio("Vue", ["Entre deux Parts", "Voisinage d'une Part", "Vue d'ensemble", "Chemins indirects"],
                     horizontal=True)
+    if mode == "Chemins indirects":
+        render_paths(idx, labels)
+        return
     inc = st.checkbox("Inclure les sous-parts", True, key="ex_inc")
     if mode == "Entre deux Parts":
         c1, c2 = st.columns(2)

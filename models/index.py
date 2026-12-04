@@ -21,6 +21,7 @@ class ModelIndex:
         self.by_id: dict[str, dict] = {e["@id"]: e for e in self.elements if "@id" in e}
         self._parent: dict[str, str] = {}
         self._children: dict[str, list[dict]] | None = None
+        self._raw_children: dict[str, list[str]] | None = None
         self.memo: dict[str, Any] = {}   # cache des extractions (voir extractors.base.cached_rows)
         self._build_parents()
 
@@ -114,6 +115,44 @@ class ModelIndex:
             seen.add(cur["@id"])
             cur = self.real_parent(cur["@id"])
         return False
+
+    def is_within_any(self, el_id: str, ancestor_ids: set[str]) -> bool:
+        """Vrai si l'element ou l'un de ses ancetres figure dans `ancestor_ids` (O(profondeur))."""
+        cur, seen = self.by_id.get(el_id), set()
+        while cur and cur["@id"] not in seen:
+            if cur["@id"] in ancestor_ids:
+                return True
+            seen.add(cur["@id"])
+            cur = self.real_parent(cur["@id"])
+        return False
+
+    def raw_parent(self, el_id: str) -> str | None:
+        """Proprietaire direct, Memberships et autres relations compris (non transparent)."""
+        return self._parent.get(el_id)
+
+    def raw_children(self, el_id: str) -> list[str]:
+        """Elements directement possedes, relations incluses (utile pour copier un sous-modele complet)."""
+        if self._raw_children is None:
+            self._raw_children = {}
+            for child, parent in self._parent.items():
+                if child in self.by_id:
+                    self._raw_children.setdefault(parent, []).append(child)
+        return self._raw_children.get(el_id, [])
+
+    def roots(self) -> list[dict]:
+        """Elements sans proprietaire (hors relations), tries par type puis nom."""
+        if "roots" not in self.memo:
+            found = [e for e in self.elements if e.get("@id") and not is_relationship(e.get("@type"))
+                     and self.real_parent(e["@id"]) is None]
+            self.memo["roots"] = sorted(found, key=lambda e: (str(e.get("@type")), self.name(e) or ""))
+        return self.memo["roots"]
+
+    def label(self, el_id: str) -> str:
+        """Libelle lisible : 'nom (Type)', ou 'id (non resolu)' si l'element est absent du modele."""
+        el = self.by_id.get(el_id)
+        if el is None:
+            return f"{el_id} (non resolu)"
+        return f"{self.name(el) or '(sans nom)'} ({el.get('@type', '?')})"
 
     # -- typage -------------------------------------------------------
     def typed_by(self, el: dict) -> list[tuple[str, dict | None]]:

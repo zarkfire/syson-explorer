@@ -9,6 +9,27 @@ explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise
 > metamodele SysML v2. Valide-les avec `probe_api.py`, puis ajuste `extractors/connectors.py`
 > et `models/index.py` si besoin.
 
+## Nouveautes de la v1.2 (details : CHANGELOG.md)
+- **Onglet 7 « Explorateur »** : trois panneaux (arbre | fiche de l'element | relations). L'arbre suit la possession
+  reelle (Memberships transparents), avec icones par type, depliage, filtre par type et recherche globale. La fiche
+  s'adapte au type (Part, Port, connecteur, Package) et propose proprietes, hierarchie, graphe de voisinage
+  (profondeur 1 a 3, sens sortant/entrant) et JSON brut. Les relations entrantes/sortantes sont cliquables ; les
+  references vers des elements absents du modele sont signalees et non cliquables ; historique retour/avancer.
+- **Chemins de communication indirects** (onglet 4, vue « Chemins indirects ») : A -> X -> B jusqu'a 6 sauts. Un
+  connecteur oriente (flux) n'est franchi que dans son sens ; un connecteur non oriente dans les deux sens. Un chemin
+  exprime une **connectivite**, pas un flux de donnees de bout en bout.
+- **Controle de coherence** (onglet 6) : gravites `erreur` (incoherence certaine des donnees : id duplique, type
+  absent, possession cyclique), `avertissement` (reference vers un element absent de l'export, connecteur incomplet),
+  `a verifier` (port non connecte, flux sans connexion exploitable, usage sans definition, sens de flux contraire aux
+  directions de ports hors delegation, element sans nom) et `info`. Une absence licite en SysML v2 n'est jamais une
+  erreur. Lecture seule ; resultat memorise, exportable en CSV, avec passerelle vers l'Explorateur.
+
+### Modules presents mais non exposes dans l'interface
+`services/search.py` (utilise par l'Explorateur), `query.py` (requetes combinables), `compare.py`, `submodel.py`,
+`selection.py`, `local_store.py` (donnees **locales** : jeux, annotations, requetes ; jamais envoyees a SysON),
+`navigation.py` et `element_view.py` (utilises), `models/relations.py` (utilise). Ils sont testes mais n'ont pas ete
+valides fonctionnellement avec toi : seuls ceux marques « utilise » alimentent l'interface.
+
 ## Installation (Python 3.11+)
     python -m venv .venv
     source .venv/bin/activate          # Windows : .venv\Scripts\activate
@@ -38,9 +59,10 @@ explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise
 | 1. Connexion | URL, authentification (aucune / bearer / basic), timeout, SSL, statut |
 | 2. Exploration | projet, repartition des `@type`, recherche nom/type/id, JSON brut |
 | 3. Analyse des Parts | Parts (usage/definition), ports (propres et herites), connecteurs |
-| 4. Echanges | entre deux Parts, voisinage d'une Part, vue d'ensemble (+ matrice N2) ; filtres ; diagramme ; export `.dot` |
+| 4. Echanges | entre deux Parts, voisinage d'une Part, vue d'ensemble (+ matrice N2), **chemins indirects A -> X -> B** ; filtres ; diagramme ; export `.dot` |
 | 5. Extraction | donnees au choix (+ Interfaces, Requirements, Actions, States... et n'importe quel `@type`), perimetre modele/package/Part, export CSV (zip), Excel, JSON |
-| 6. Diagnostic | contenu reel du modele, references non resolues, recommandations, rapport JSON |
+| 6. Diagnostic | contenu reel du modele, references non resolues, recommandations, rapport JSON, **controle de coherence a gravites** (export CSV) |
+| 7. Explorateur | **arborescence + fiche + relations**, recherche globale, filtre par type, retour/avancer/parent, graphe de voisinage |
 
 ## Architecture
     app.py            point d'entree Streamlit

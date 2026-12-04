@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_at": "2026-12-02T20:49:51+00:00",
+    "generated_at": "2026-12-02T20:46:09+00:00",
     "tool_version": "1.1",
     "project_id": "demo",
     "project_name": "Demo (synthetique)",
@@ -12,6 +12,7 @@
       "exchanges": 1
     },
     "unresolved_connectors": 1,
+    "local_annotations_included": false,
     "note": "Les valeurs 'non renseigne' / 'non resolu' signalent une information absente du modele ou non resolue ; elles ne sont jamais deduites."
   },
   "data": {

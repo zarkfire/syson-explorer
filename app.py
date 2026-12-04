@@ -14,6 +14,7 @@ from models.element import Element, type_counts
 from ui.analysis import render_exchanges, render_parts
 from ui.compat import show_df
 from ui.diagnostic import render_diagnostic
+from ui.explorer import render_explorer
 from ui.state import begin_run, fetch_elements, refresh_model, render_status
 from ui.extraction import render_extraction
 from ui.connection import connection_form
@@ -26,9 +27,9 @@ begin_run()
 st.set_page_config(page_title="Explorateur SysML v2", layout="wide")
 st.title("Explorateur SysML v2 - SysON")
 
-tab_conn, tab_explore, tab_parts, tab_ex, tab_extract, tab_diag = st.tabs(
+tab_conn, tab_explore, tab_parts, tab_ex, tab_extract, tab_diag, tab_explorer = st.tabs(
     ["1. Connexion", "2. Exploration", "3. Analyse des Parts", "4. Echanges", "5. Extraction",
-     "6. Diagnostic"])
+     "6. Diagnostic", "7. Explorateur"])
 
 with tab_conn:
     client = connection_form(Settings.from_env())
@@ -108,3 +109,7 @@ with tab_extract:
 with tab_diag:
     if (ctx := _needs_project()):
         render_diagnostic(*ctx)
+
+with tab_explorer:
+    if (ctx := _needs_project()):
+        render_explorer(*ctx)

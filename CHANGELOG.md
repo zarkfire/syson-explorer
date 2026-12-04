@@ -1,4 +1,16 @@
 # Changelog
+## 1.2
+### Ajoute
+- Onglet **7. Explorateur** (arbre / fiche / relations, recherche, filtre par type, historique, graphe de voisinage).
+- Vue **Chemins indirects** (onglet 4) : `services/paths.py`, graphe des chemins, Parts connectees et joignables.
+- **Controle de coherence** (onglet 6) : `services/model_check.py` (regles R01 a R60, 4 gravites), export CSV.
+- `services/tree.py`, `services/dependencies.py`, `services/inspector.py`, `ui/icons.py`.
+### Corrige
+- Registre des extracteurs : `cached_rows` echouait si les modules n'avaient pas ete importes dans un certain ordre.
+- Tri des racines de l'arbre (elements nommes d'abord) pour qu'un grand modele n'occulte pas les packages.
+### Note
+- Des modules arrives hors de ce lot (`query`, `compare`, `submodel`, `selection`, `local_store`, ...) sont conserves
+  mais non exposes ; la tolerance de complexite `C901` de `ruff` est limitee a `query.py` et `relations.py`.
 ## 1.1  (premier lot de la feuille de route : fiabilisation)
 **Corrige**
 - **Python 3.11** : `visualization/graph.py` contenait une f-string avec `\n`, invalide en 3.11 (l'application

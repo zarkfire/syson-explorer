@@ -27,7 +27,21 @@ def get_extractor(key: str) -> "Extractor":
     if key.startswith("type:"):
         from extractors.generic import GenericExtractor
         return GenericExtractor(key, [key[5:]])
+    if key not in REGISTRY:
+        _load_builtin_extractors()
     return REGISTRY[key]
+
+
+def _load_builtin_extractors() -> None:
+    """Importe les extracteurs integres (leur decorateur @register remplit REGISTRY).
+
+    Evite qu'un appel a `cached_rows` echoue selon l'ordre dans lequel les modules ont ete importes.
+    """
+    import extractors.connectors  # noqa: F401
+    import extractors.generic  # noqa: F401
+    import extractors.packages  # noqa: F401
+    import extractors.parts  # noqa: F401
+    import extractors.ports  # noqa: F401
 
 
 def cached_rows(index: ModelIndex, key: str) -> list[dict]:
