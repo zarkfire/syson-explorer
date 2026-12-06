@@ -1,9 +1,7 @@
 
 services:
   syson-explorer:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/zarkfire/syson-explorer:latest
 
     container_name: syson-explorer
 
