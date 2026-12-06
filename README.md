@@ -9,6 +9,22 @@ explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise
 > metamodele SysML v2. Valide-les avec `probe_api.py`, puis ajuste `extractors/connectors.py`
 > et `models/index.py` si besoin.
 
+## Stockage local optionnel (v1.3)
+Par defaut rien n'est ecrit sur disque. Apres connexion, coche **« Conserver une copie locale de ce modele »**
+(onglet 2) : les donnees brutes de l'API sont enregistrees dans `local_data/models/` (un fichier SQLite par modele,
+cle = instance + projet, donc aucun ecrasement possible). L'onglet **8** permet de les rouvrir **sans SysON** : tous
+les onglets fonctionnent sur la copie, sans modification de leur logique.
+- **Fiabilite** : ecriture atomique (fichier temporaire verifie puis substitution), copie precedente conservee
+  (restauration en un clic), verrou contre les ecritures simultanees, refus d'une copie vide, confirmation si la nouvelle
+  copie est reduite de plus de moitie (recuperation incomplete possible), controle d'integrite complet a la demande.
+- **Rechargement identique** : si le contenu telecharge est identique a la copie, rien n'est reecrit ; la verification
+  est seulement consignee dans l'historique.
+- **Securite** : aucun jeton, mot de passe ni identifiant d'URL n'est ecrit ; supprimer une copie ne contacte jamais SysON.
+- Dossier configurable : `SYSON_LOCAL_DIR`. Format versionne (schema 1, migrations prevues).
+- **Pas encore implemente** : l'actualisation *differentielle* (comparaison local/distant, ajoutes/modifies/supprimes,
+  application partielle). La spec OMG la permet (commits immuables, `change`), mais SysON n'expose qu'un commit
+  synthetique par projet : voir le document d'architecture et ROADMAP.md.
+
 ## Nouveautes de la v1.2 (details : CHANGELOG.md)
 - **Onglet 7 « Explorateur »** : trois panneaux (arbre | fiche de l'element | relations). L'arbre suit la possession
   reelle (Memberships transparents), avec icones par type, depliage, filtre par type et recherche globale. La fiche
@@ -62,6 +78,7 @@ valides fonctionnellement avec toi : seuls ceux marques « utilise » alimentent
 | 4. Echanges | entre deux Parts, voisinage d'une Part, vue d'ensemble (+ matrice N2), **chemins indirects A -> X -> B** ; filtres ; diagramme ; export `.dot` |
 | 5. Extraction | donnees au choix (+ Interfaces, Requirements, Actions, States... et n'importe quel `@type`), perimetre modele/package/Part, export CSV (zip), Excel, JSON |
 | 6. Diagnostic | contenu reel du modele, references non resolues, recommandations, rapport JSON, **controle de coherence a gravites** (export CSV) |
+| 8. Modeles locaux | copies locales (SQLite) : liste, ouverture hors-ligne, verification d'integrite, restauration de la copie precedente, historique, suppression locale |
 | 7. Explorateur | **arborescence + fiche + relations**, recherche globale, filtre par type, retour/avancer/parent, graphe de voisinage |
 
 ## Architecture

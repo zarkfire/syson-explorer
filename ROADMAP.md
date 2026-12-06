@@ -1,5 +1,11 @@
 # Pistes d'amelioration
 
+## Etat apres la v1.3
+Fait : stockage local SQLite optionnel, reouverture hors-ligne, gestion des copies, integrite, historique.
+Suivant (architecture proposee, a valider) : comparaison local/distant par identifiant stable + empreinte,
+synchronisation differentielle atomique, invalidation selective des analyses impactees, utilisation des commits
+OMG (`previousCommit`, `change`) **uniquement apres verification sur ta version de SysON**.
+
 ## Etat apres la v1.2
 Fait : Explorateur (arbre, fiche, relations, historique, graphe), chemins indirects, controle de coherence a gravites.
 Prochaines etapes proposees : traçabilite des exigences (champs `satisfy`/`verify` a confirmer sur tes donnees),

@@ -52,15 +52,18 @@ def fetch_elements(client: Any, project_id: str) -> list[dict]:
         st.session_state[key] = {**info, "from_cache": info.get("run_id") != _run_id()}
         return elements
 
+
     start = time.perf_counter()
-    with st.status("Chargement du modele depuis SysON...", expanded=False) as status:
+    source = getattr(client, "source_label", "SysON")
+    with st.status(f"Chargement du modele depuis {source}...", expanded=False) as status:
         kwargs: dict[str, Any] = {}
         if "on_page" in inspect.signature(client.list_elements).parameters:
             kwargs["on_page"] = lambda n: status.update(label=f"Chargement du modele... {n} element(s) recus")
         elements = client.list_elements(project_id, **kwargs)
         status.update(label=f"Modele charge : {len(elements)} element(s)", state="complete")
     st.session_state[key] = {"ts": time.time(), "seconds": time.perf_counter() - start,
-                             "n": len(elements), "from_cache": False, "run_id": _run_id()}
+                             "n": len(elements), "from_cache": False, "run_id": _run_id(), "source": source,
+                             "saved_at": getattr(getattr(client, "info", None), "saved_at", None)}
     return elements
 
 
@@ -75,6 +78,9 @@ def status_text(project_id: str) -> str | None:
     if not info:
         return None
     at = datetime.fromtimestamp(info["ts"]).strftime("%H:%M:%S")
+    if info.get("source", "SysON") != "SysON":
+        return (f"Donnees du modele : {info['n']} element(s) lus dans la {info['source']} enregistree le "
+                f"{(info.get('saved_at') or '?').replace('T', ' ')[:19]} (hors-ligne, aucun appel a SysON).")
     txt = (f"Donnees du modele : {info['n']} element(s), chargees depuis SysON a {at} "
            f"({_age(time.time() - info['ts'])}, {info['seconds']:.1f} s).")
     if info.get("from_cache"):
@@ -88,6 +94,9 @@ def render_status(client: Any, project_id: str, key: str, button: bool = True) -
     text = status_text(project_id)
     if text:
         c1.caption(text)
-    if button and c2.button("Rafraichir", key=key, help="Recharger le modele depuis SysON (vide les caches)"):
+    offline = bool(getattr(client, "offline", False))
+    if button and c2.button("Rafraichir", key=key, disabled=offline,
+                            help="Hors-ligne : connecte-toi a SysON pour actualiser" if offline
+                            else "Recharger le modele depuis SysON (vide les caches)"):
         refresh_model(client)
         st.rerun()

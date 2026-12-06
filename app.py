@@ -15,6 +15,7 @@ from ui.analysis import render_exchanges, render_parts
 from ui.compat import show_df
 from ui.diagnostic import render_diagnostic
 from ui.explorer import render_explorer
+from ui.local_models import render_local_models, render_save_option, render_source_banner
 from ui.state import begin_run, fetch_elements, refresh_model, render_status
 from ui.extraction import render_extraction
 from ui.connection import connection_form
@@ -27,9 +28,11 @@ begin_run()
 st.set_page_config(page_title="Explorateur SysML v2", layout="wide")
 st.title("Explorateur SysML v2 - SysON")
 
-tab_conn, tab_explore, tab_parts, tab_ex, tab_extract, tab_diag, tab_explorer = st.tabs(
+render_source_banner()
+
+tab_conn, tab_explore, tab_parts, tab_ex, tab_extract, tab_diag, tab_explorer, tab_local = st.tabs(
     ["1. Connexion", "2. Exploration", "3. Analyse des Parts", "4. Echanges", "5. Extraction",
-     "6. Diagnostic", "7. Explorateur"])
+     "6. Diagnostic", "7. Explorateur", "8. Modeles locaux"])
 
 with tab_conn:
     client = connection_form(Settings.from_env())
@@ -59,6 +62,7 @@ def render_explore():
         return
 
     render_status(client, pid, "refresh_explore", button=False)   # bouton deja present ci-dessus
+    render_save_option(client, pid, elements)                      # stockage local optionnel
     st.caption(f"{len(elements)} element(s) - commit unique (id = id du projet, selon la doc SysON)")
     counts = type_counts(elements)
     c1, c2 = st.columns([1, 2])
@@ -113,3 +117,6 @@ with tab_diag:
 with tab_explorer:
     if (ctx := _needs_project()):
         render_explorer(*ctx)
+
+with tab_local:
+    render_local_models()

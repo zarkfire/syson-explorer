@@ -1,4 +1,17 @@
 # Changelog
+## 1.3
+### Ajoute
+- **Stockage local optionnel SQLite** (`storage/model_store.py`) : un fichier par modele, donnees brutes conservees,
+  empreinte de contenu par element (detection de changement, jamais identifiant), historique des enregistrements,
+  schema versionne, ecriture atomique, sauvegarde precedente, verrou, controle d'integrite, aucun secret stocke.
+- **Source locale** (`storage/local_client.py`) : meme interface que `SysonClient`, sans reseau ; toutes les pages
+  fonctionnent hors-ligne sans modification de leur logique.
+- Onglet **8. Modeles locaux**, case « Conserver une copie locale », bandeau d'origine des donnees, retour a SysON.
+- Contenu identique detecte : aucune reecriture, verification consignee.
+### Modifie
+- Etat des donnees (`ui/state.py`) : distingue SysON et copie locale ; « Rafraichir » desactive hors-ligne.
+### Pas encore implemente
+- Comparaison local/distant et synchronisation differentielle (architecture proposee, a valider).
 ## 1.2
 ### Ajoute
 - Onglet **7. Explorateur** (arbre / fiche / relations, recherche, filtre par type, historique, graphe de voisinage).

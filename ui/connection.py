@@ -45,6 +45,7 @@ def connection_form(defaults: Settings) -> SysonClient | None:
         st.error(f"Connexion impossible : {e}")
         return None
     invalidate_indexes()          # donnees d'une autre instance = obsoletes
+    st.session_state.pop("remote_client", None)
     st.session_state["client"] = client
     st.success(f"Connecte. {n} projet(s) disponible(s).")
     return client
