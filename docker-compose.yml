@@ -14,6 +14,7 @@ services:
       - .env
 
     environment:
+      SYSON_BASE_URL: ${SYSON_BASE_URL:-http://host.docker.internal:8080}
       TZ: Europe/Paris
 
     volumes:
