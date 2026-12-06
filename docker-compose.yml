@@ -1,20 +1,28 @@
 
 services:
   syson-explorer:
-    image: ghcr.io/zarkfire/syson-explorer:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
 
     container_name: syson-explorer
 
     restart: unless-stopped
 
     ports:
-      - "127.0.0.1:8501:8501"
+      - "8501:8501"
 
     env_file:
       - .env
 
     environment:
-      SYSON_BASE_URL: ${SYSON_BASE_URL:-http://host.docker.internal:8080}
+      TZ: Europe/Paris
 
     volumes:
-      - ./logs:/app/logs
+      - syson-logs:/app/logs
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  syson-logs:
