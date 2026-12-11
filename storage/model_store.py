@@ -30,6 +30,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from config import schema
+from config.paths import data_dir
 
 SCHEMA_VERSION = 1
 # Migrations : MIGRATIONS[n] fait passer un fichier de la version n a la version n+1.
@@ -153,8 +154,7 @@ def _prepare(elements: list[dict]) -> tuple[list[tuple], str]:
 
 class LocalModelStore:
     def __init__(self, root: str | Path | None = None):
-        base = Path(root) if root else Path(os.getenv("SYSON_LOCAL_DIR") or "local_data") / "models"
-        self.root = base
+        self.root = Path(root) if root else data_dir() / "models"
 
     # ------------------------------------------------------------------ chemins
     def path_for(self, key: str) -> Path:

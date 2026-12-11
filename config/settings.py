@@ -7,7 +7,13 @@ from typing import Literal, Optional
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-load_dotenv()
+from config.paths import resolve_dirs
+
+load_dotenv()                                              # ./.env (developpement, Docker)
+try:
+    load_dotenv(resolve_dirs().config / ".env", override=False)   # <configuration utilisateur>/.env
+except OSError:
+    pass
 
 API_PREFIX = "/api/rest"
 

@@ -1,6 +1,6 @@
 """Donnees LOCALES de l'utilisateur (jeux d'elements, annotations, requetes) : jamais envoyees a SysON.
 
-Un dossier par projet : <SYSON_LOCAL_DIR ou ./local_data>/<project_id>/{sets,annotations,queries}.json
+Un dossier par projet : <dossier de donnees>/<project_id>/{sets,annotations,queries}.json (voir config/paths.py)
 Ecritures atomiques ; un fichier corrompu est sauvegarde en .corrupt puis ignore (jamais d'exception fatale).
 """
 from __future__ import annotations
@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from config.paths import data_dir
+
 log = logging.getLogger("syson.local")
 STATUSES = ("", "a verifier", "valide", "anomalie")
 DEFAULT_SET = "Panier"
@@ -20,7 +22,7 @@ _FILES = ("sets", "annotations", "queries")
 
 
 def default_dir() -> Path:
-    return Path(os.getenv("SYSON_LOCAL_DIR") or "local_data")
+    return data_dir()
 
 
 def _safe(name: str) -> str:

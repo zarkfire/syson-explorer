@@ -1,4 +1,20 @@
 # Changelog
+## 1.4.0 (en preparation)
+### Distribution et installation (phase 2)
+- **Donnees separees du programme** : configuration, copies locales, logs, exports et sauvegardes sont stockes dans un
+  dossier utilisateur (Windows : `%LOCALAPPDATA%\SysON Explorer`, Linux : `~/.local/share/syson-explorer`, Docker :
+  `/data`), jamais dans le dossier du programme ; une mise a jour ou une reinstallation n'y touche pas. Les donnees
+  d'une ancienne version (`./local_data`) sont **copiees** une fois, jamais supprimees.
+- **Lanceur** (`launcher.py`) : serveur limite a `127.0.0.1`, port occupe contourne, instance unique, arret propre,
+  aucun processus orphelin meme si le lanceur est tue.
+- **Installation reprenable** (`scripts/bootstrap.py`, `run.bat`, `run.sh`) : verification de Python et de l'espace
+  disque, environnement virtuel dedie, installation reprise apres interruption, messages d'erreur avec solution.
+- **Reproductibilite** : `requirements.txt` ne contient plus que l'execution ; versions exactes dans `constraints.txt`.
+- **Docker** : volume `/data` (les copies locales n'etaient pas conservees a la recreation du conteneur), port publie sur
+  `127.0.0.1` uniquement, `.env` optionnel, image sans donnees locales ni dependances de test, version selectionnable.
+- **Securite** : telemetrie Streamlit desactivee, `.streamlit/config.toml`, `.idea/` retire du suivi Git.
+- **CI** : tests Linux/Windows, demarrage reel sous Windows, test Docker (sante et persistance), publication `latest`
+  seulement sur tag apres tests, verification tag/VERSION/CHANGELOG, Dependabot.
 ## 1.3
 ### Ajoute
 - **Stockage local optionnel SQLite** (`storage/model_store.py`) : un fichier par modele, donnees brutes conservees,

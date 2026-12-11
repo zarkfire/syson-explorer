@@ -1,9 +1,29 @@
+# Environnements et caches
 .venv/
 __pycache__/
+*.pyc
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+# IDE (fichiers personnels de poste de travail)
+.idea/
+.vscode/
+# Secrets et configuration locale
 .env
+.env.*
+!.env.example
+config/schema_overrides.json
+# Donnees utilisateur et fichiers generes : ne jamais versionner
+local_data/
+portable-data/
 logs/
+*.log
 probe_output/
 extract_output/
-config/schema_overrides.json
-local_data/
+*.sqlite3
+*.sqlite3.bak
+*.sqlite3.tmp-*

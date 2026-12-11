@@ -1,5 +1,20 @@
 # Pistes d'amelioration
 
+## Distribution et installation (en cours)
+| Phase | Contenu | Etat |
+|---|---|---|
+| 1. Audit et strategie | diagnostic, comparaison des modes de distribution, essais PyInstaller | fait |
+| 2. Simplification | donnees separees du programme, lanceur, installation reprenable, Docker corrige, depot assaini, CI | fait (v1.4.0, non publiee) |
+| 3. Experience utilisateur | assistant de premiere configuration, page d'accueil, diagnostic de connexion detaille, aide integree | a faire |
+| 4. Distribution Windows | installateur `.exe` autonome (Python embarque, sans droits administrateur, desinstallation protegeant les donnees) | a faire, **strategie a valider** |
+| 5-6. Documentation et publication | captures d'ecran, guides complets, releases automatisees et testees sur Windows propre | partiel (guides faits, publication a tester) |
+
+**Strategie recommandee pour Windows** : un installateur (Inno Setup) embarquant un Python relocalisable et les dependances
+deja installees, construit et teste par la CI sur un Windows propre. PyInstaller reste une alternative : un essai sous Linux
+montre qu'il fonctionne avec Streamlit (320 Mo) mais exige de declarer a la main les imports de `app.py`, et le controle
+de sante affiche « ok » meme quand ces imports manquent.
+
+
 ## Etat apres la v1.3
 Fait : stockage local SQLite optionnel, reouverture hors-ligne, gestion des copies, integrite, historique.
 Suivant (architecture proposee, a valider) : comparaison local/distant par identifiant stable + empreinte,

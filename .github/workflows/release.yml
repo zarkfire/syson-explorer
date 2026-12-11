@@ -1,0 +1,37 @@
+name: Release
+
+# Declenche par un tag vX.Y.Z. Verifie la coherence (tag = fichier VERSION, notes dans CHANGELOG.md), execute les
+# tests, puis publie une GitHub Release avec l'archive des sources et les sommes de controle SHA-256.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Coherence tag / version / notes
+        run: python scripts/release_tools.py check "${GITHUB_REF_NAME}"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+      - name: Archive des sources et sommes de controle
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          git archive --format=zip --prefix="syson-explorer-${VER}/" -o "dist/syson-explorer-${VER}-source.zip" HEAD
+          (cd dist && sha256sum * > SHA256SUMS)
+          python scripts/release_tools.py notes "${GITHUB_REF_NAME}" > dist/NOTES.md
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.zip dist/SHA256SUMS \
+            --title "SysON Explorer ${GITHUB_REF_NAME#v}" --notes-file dist/NOTES.md

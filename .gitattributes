@@ -1,0 +1,12 @@
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.iss text eol=crlf
+*.py text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+Dockerfile text eol=lf
+.github export-ignore
+.gitattributes export-ignore
+tests export-ignore

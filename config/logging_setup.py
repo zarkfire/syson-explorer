@@ -1,10 +1,11 @@
-"""Logs exploitables : console + fichier tournant logs/syson_explorer.log (jamais de secrets)."""
+"""Logs exploitables : console + fichier tournant <dossier des logs>/syson_explorer.log (jamais de secrets)."""
 from __future__ import annotations
 
 import logging
 import os
 from logging.handlers import RotatingFileHandler
-from pathlib import Path
+
+from config.paths import StorageLocationError, prepare_runtime, startup_notes
 
 
 def setup_logging() -> None:
@@ -17,12 +18,15 @@ def setup_logging() -> None:
     sh = logging.StreamHandler()
     sh.setFormatter(fmt)
     root.addHandler(sh)
+    log = logging.getLogger("syson")
     try:
-        Path("logs").mkdir(exist_ok=True)
-        fh = RotatingFileHandler("logs/syson_explorer.log", maxBytes=1_000_000, backupCount=3,
+        dirs = prepare_runtime()
+        fh = RotatingFileHandler(dirs.logs / "syson_explorer.log", maxBytes=1_000_000, backupCount=3,
                                  encoding="utf-8")
         fh.setFormatter(fmt)
         root.addHandler(fh)
-    except OSError:
-        logging.getLogger("syson").warning("Impossible d'ecrire logs/ : journal console seulement")
+        for note in startup_notes(dirs):
+            log.info(note)
+    except (StorageLocationError, OSError) as e:
+        log.warning("Journal fichier indisponible (%s) : journal console seulement.", e)
     root._syson_configured = True  # type: ignore[attr-defined]

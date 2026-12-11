@@ -1,8 +1,8 @@
+# Dependances d'EXECUTION uniquement (utilisees par l'installation, Docker et l'installateur Windows).
+# Les versions exactes testees sont figees dans constraints.txt. Outils de test : requirements-dev.txt.
 streamlit>=1.40
 requests>=2.32
 pydantic>=2.7
 pandas>=2.2
 openpyxl>=3.1
 python-dotenv>=1.0
-pytest>=8.0
-responses>=0.25

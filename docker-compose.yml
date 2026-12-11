@@ -1,27 +1,41 @@
+# SysON Explorer - Docker Compose (Docker Compose v2.24 ou plus recent).
+# Demarrer : docker compose up -d     Ouvrir : http://localhost:8501     Arreter : docker compose down
+# Les donnees (copies locales, configuration, logs) sont dans le volume « syson-data » : elles survivent
+# a `down`, aux mises a jour et aux recreations du conteneur. NE PAS utiliser `down -v` (supprime les donnees).
+name: syson-explorer
 
 services:
   syson-explorer:
-    image: ghcr.io/zarkfire/syson-explorer:latest
-
+    # Pour une version precise (et pouvoir revenir en arriere) : SYSON_EXPLORER_VERSION=1.4.0 dans .env
+    image: ghcr.io/zarkfire/syson-explorer:${SYSON_EXPLORER_VERSION:-latest}
     container_name: syson-explorer
-
     restart: unless-stopped
 
     ports:
-      - "8501:8501"
+      # Limite a cette machine. Ne remplacez pas par "8501:8501" : l'application n'a pas d'authentification propre
+      # et serait alors accessible a tout le reseau.
+      - "127.0.0.1:${SYSON_EXPLORER_PORT:-8501}:8501"
 
     env_file:
-      - .env
+      - path: .env
+        required: false          # le fichier .env est optionnel
 
     environment:
+      # Depuis un conteneur, « localhost » designe le conteneur lui-meme : pour un SysON sur cette machine,
+      # utilisez host.docker.internal ; pour un serveur distant, son adresse.
       SYSON_BASE_URL: ${SYSON_BASE_URL:-http://host.docker.internal:8080}
-      TZ: Europe/Paris
+      TZ: ${TZ:-Europe/Paris}
 
     volumes:
-      - syson-logs:/app/logs
+      - syson-data:/data
 
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
 volumes:
-  syson-logs:
+  syson-data:

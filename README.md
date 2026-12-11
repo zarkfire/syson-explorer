@@ -1,156 +1,54 @@
-# Explorateur SysML v2 pour SysON
+# SysON Explorer
 
-Application Streamlit en lecture seule : se connecte a l'API REST SysML v2 de SysON,
-explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise et les exporte.
+Application web **locale** pour explorer et analyser des modèles **SysML v2** hébergés dans **SysON**
+(via son API REST) : arborescence du modèle, Parts, Ports, connecteurs, échanges, chemins de communication,
+contrôle de cohérence, exports Excel/CSV/JSON, et copies locales utilisables **sans connexion à SysON**.
 
-> **Statut de validation** : tout est teste sur un modele *synthetique*
-> (`tests/fixtures/sample_model_synthetic.json`), pas sur un export reel de SysON.
-> Les noms de champs (`connectorEnd`, `referencedFeature`, `chainingFeature`...) viennent du
-> metamodele SysML v2. Valide-les avec `probe_api.py`, puis ajuste `extractors/connectors.py`
-> et `models/index.py` si besoin.
+> **Lecture seule.** SysON Explorer ne modifie jamais votre modèle dans SysON.
+> **État de validation.** L'application est testée sur des modèles synthétiques et des serveurs simulés, **pas encore
+> sur une instance SysON réelle** : voir [limites connues](#limites-connues).
 
-## Stockage local optionnel (v1.3)
-Par defaut rien n'est ecrit sur disque. Apres connexion, coche **« Conserver une copie locale de ce modele »**
-(onglet 2) : les donnees brutes de l'API sont enregistrees dans `local_data/models/` (un fichier SQLite par modele,
-cle = instance + projet, donc aucun ecrasement possible). L'onglet **8** permet de les rouvrir **sans SysON** : tous
-les onglets fonctionnent sur la copie, sans modification de leur logique.
-- **Fiabilite** : ecriture atomique (fichier temporaire verifie puis substitution), copie precedente conservee
-  (restauration en un clic), verrou contre les ecritures simultanees, refus d'une copie vide, confirmation si la nouvelle
-  copie est reduite de plus de moitie (recuperation incomplete possible), controle d'integrite complet a la demande.
-- **Rechargement identique** : si le contenu telecharge est identique a la copie, rien n'est reecrit ; la verification
-  est seulement consignee dans l'historique.
-- **Securite** : aucun jeton, mot de passe ni identifiant d'URL n'est ecrit ; supprimer une copie ne contacte jamais SysON.
-- Dossier configurable : `SYSON_LOCAL_DIR`. Format versionne (schema 1, migrations prevues).
-- **Pas encore implemente** : l'actualisation *differentielle* (comparaison local/distant, ajoutes/modifies/supprimes,
-  application partielle). La spec OMG la permet (commits immuables, `change`), mais SysON n'expose qu'un commit
-  synthetique par projet : voir le document d'architecture et ROADMAP.md.
+## Démarrage rapide
 
-## Nouveautes de la v1.2 (details : CHANGELOG.md)
-- **Onglet 7 « Explorateur »** : trois panneaux (arbre | fiche de l'element | relations). L'arbre suit la possession
-  reelle (Memberships transparents), avec icones par type, depliage, filtre par type et recherche globale. La fiche
-  s'adapte au type (Part, Port, connecteur, Package) et propose proprietes, hierarchie, graphe de voisinage
-  (profondeur 1 a 3, sens sortant/entrant) et JSON brut. Les relations entrantes/sortantes sont cliquables ; les
-  references vers des elements absents du modele sont signalees et non cliquables ; historique retour/avancer.
-- **Chemins de communication indirects** (onglet 4, vue « Chemins indirects ») : A -> X -> B jusqu'a 6 sauts. Un
-  connecteur oriente (flux) n'est franchi que dans son sens ; un connecteur non oriente dans les deux sens. Un chemin
-  exprime une **connectivite**, pas un flux de donnees de bout en bout.
-- **Controle de coherence** (onglet 6) : gravites `erreur` (incoherence certaine des donnees : id duplique, type
-  absent, possession cyclique), `avertissement` (reference vers un element absent de l'export, connecteur incomplet),
-  `a verifier` (port non connecte, flux sans connexion exploitable, usage sans definition, sens de flux contraire aux
-  directions de ports hors delegation, element sans nom) et `info`. Une absence licite en SysML v2 n'est jamais une
-  erreur. Lecture seule ; resultat memorise, exportable en CSV, avec passerelle vers l'Explorateur.
-
-### Modules presents mais non exposes dans l'interface
-`services/search.py` (utilise par l'Explorateur), `query.py` (requetes combinables), `compare.py`, `submodel.py`,
-`selection.py`, `local_store.py` (donnees **locales** : jeux, annotations, requetes ; jamais envoyees a SysON),
-`navigation.py` et `element_view.py` (utilises), `models/relations.py` (utilise). Ils sont testes mais n'ont pas ete
-valides fonctionnellement avec toi : seuls ceux marques « utilise » alimentent l'interface.
-
-## Installation (Python 3.11+)
-    python -m venv .venv
-    source .venv/bin/activate          # Windows : .venv\Scripts\activate
-    pip install -r requirements.txt
-    cp .env.example .env               # Windows : copy .env.example .env  puis editer l'URL
-
-## Validation sur ton instance (a faire une fois)
-1. `python probe_api.py` -> `probe_output/` (JSON brut).
-2. `streamlit run app.py` -> onglet **6. Diagnostic** : types et champs reellement presents,
-   references non resolues, connecteurs non reconnus.
-3. Si des champs/types different des hypotheses, copier `config/schema_overrides.example.json` vers
-   `config/schema_overrides.json` et l'adapter (ex. `"+connector_end_keys": ["monChamp"]`). Relancer.
-4. Telecharger le rapport de diagnostic (JSON) : il suffit pour affiner les extracteurs.
-
-## Utilisation
-0. Raccourci : `run.bat` (Windows) ou `./run.sh` : installe et lance l'interface.
-1. **Sonder l'API** (a faire en premier) : `python probe_api.py` -> dossier `probe_output/`
-   (projets, commits, comptage des `@type`, echantillons bruts).
-2. **Lancer l'interface** : `streamlit run app.py`   (pas `python app.py`).
-3. **Extraction en ligne de commande** :
-   `python extract_cli.py --formats csv xlsx json --datasets parts ports connectors exchanges`
-   (perimetre : `--scope-kind package|part --scope-id <id>`).
-
-## Pages
-| Onglet | Contenu |
+| Votre cas | Procédure |
 |---|---|
-| 1. Connexion | URL, authentification (aucune / bearer / basic), timeout, SSL, statut |
-| 2. Exploration | projet, repartition des `@type`, recherche nom/type/id, JSON brut |
-| 3. Analyse des Parts | Parts (usage/definition), ports (propres et herites), connecteurs |
-| 4. Echanges | entre deux Parts, voisinage d'une Part, vue d'ensemble (+ matrice N2), **chemins indirects A -> X -> B** ; filtres ; diagramme ; export `.dot` |
-| 5. Extraction | donnees au choix (+ Interfaces, Requirements, Actions, States... et n'importe quel `@type`), perimetre modele/package/Part, export CSV (zip), Excel, JSON |
-| 6. Diagnostic | contenu reel du modele, references non resolues, recommandations, rapport JSON, **controle de coherence a gravites** (export CSV) |
-| 8. Modeles locaux | copies locales (SQLite) : liste, ouverture hors-ligne, verification d'integrite, restauration de la copie precedente, historique, suppression locale |
-| 7. Explorateur | **arborescence + fiche + relations**, recherche globale, filtre par type, retour/avancer/parent, graphe de voisinage |
+| **Windows** | 1. Installez [Python 3.11 ou plus récent](https://www.python.org/downloads/) (cochez « Add python.exe to PATH »). 2. Téléchargez la [dernière version](../../releases/latest) et dézippez-la. 3. Double-cliquez sur **`run.bat`**. |
+| **Linux / macOS** | Téléchargez et décompressez la [dernière version](../../releases/latest), puis exécutez **`./run.sh`**. |
+| **Docker** | `docker compose up -d` puis ouvrez <http://localhost:8501> ([détails](docs/installation.md#docker)). |
 
-## Architecture
-    app.py            point d'entree Streamlit
-    api/              SysonClient (HTTP, cache, pagination Link, erreurs explicites)
-    models/           ModelIndex : index des elements, resolution des references, hierarchie
-    extractors/       parts, ports, connectors, packages (registre extensible : @register)
-    services/         exchanges (entre Parts), extraction (perimetres + metadonnees)
-    visualization/    generation DOT (Graphviz)
-    export/           CSV / Excel / JSON
-    ui/               composants Streamlit
-    config/           parametres (.env), schema des champs (schema.py), logs
-    tests/            tests (fixture synthetique, faux serveur HTTP, UI de bout en bout ; 4 tests conditionnels sur exports reels)
+Au **premier lancement**, les composants sont installés automatiquement (1 à 3 minutes, connexion Internet
+nécessaire). Le navigateur s'ouvre ensuite sur l'application. **Gardez la fenêtre noire ouverte** pendant
+l'utilisation : la fermer arrête l'application. L'installation n'a pas besoin des droits administrateur et ne modifie
+pas votre installation Python.
 
-**Ajouter un extracteur** (Interfaces, Requirements, Actions, States...) : creer
-`extractors/<nom>.py` avec une classe decoree `@register` (attribut `key`, methode
-`extract(index) -> list[dict]`), puis ajouter sa cle dans `services/extraction.py::DATASETS`.
+Ensuite : onglet **1. Connexion** → saisissez l'URL de SysON → **2. Exploration** → choisissez un projet.
+Guide complet : [première utilisation](docs/premiere-utilisation.md).
 
-## Principes de fiabilite
-- Aucune relation ni valeur inventee : `non renseigne` (absent du modele) et `non resolu`
-  (reference introuvable) sont affiches explicitement, et comptes dans les metadonnees d'export.
-- Definition et usage sont distingues (`kind`), de meme que les usages de reference (`is_reference`).
-- Les Memberships et autres relations sont transparents pour la hierarchie.
-- Endpoints limites a ceux documentes par SysON ; pagination : `Link rel="next"` suivi si present,
-  `SYSON_PAGE_SIZE` vide par defaut.
+## Documentation
 
-## Sens des echanges (important)
-Les colonnes `end1_*` / `end2_*` suivent l'**ordre des extremites dans le modele** ; ce n'est **pas** un
-sens de communication. Un sens n'existe que pour les flux (`FlowConnectionUsage`, `ItemFlow`) : la colonne
-`sens` vaut alors `end1 -> end2 (flux : ordre des extremites)`, sinon `non defini`. `end1_port_direction` /
-`end2_port_direction` rappellent la direction (`in`/`out`/`inout`) des ports quand le modele la definit.
-La matrice N2 compte les connexions non orientees dans les deux sens et les flux dans le sens defini.
-> Migration depuis la v1.0 : les colonnes `source_*` / `target_*` des exports sont devenues `end1_*` / `end2_*`.
+| | |
+|---|---|
+| [Démarrage rapide (1 page)](docs/demarrage-rapide.md) | [Présentation et limites](docs/presentation.md) |
+| [Installation, mise à jour, désinstallation](docs/installation.md) | [Première utilisation](docs/premiere-utilisation.md) |
+| [Utilisation des fonctionnalités](docs/utilisation.md) | [Dépannage](docs/depannage.md) |
+| [Administration et sécurité](docs/administration.md) | [FAQ](docs/faq.md) · [Glossaire](docs/glossaire.md) |
+| [Documentation technique (contributeurs)](docs/developpement.md) | [Notes de version](CHANGELOG.md) · [Feuille de route](ROADMAP.md) |
 
-## Rafraichissement et cache
-Le bouton **Rafraichir** (present dans chaque onglet d'analyse) vide le cache du client **et** les index
-calcules : toutes les donnees sont rechargees depuis SysON. Une ligne d'etat indique l'heure du chargement
-et si l'affichage vient du cache du client. Une nouvelle connexion invalide aussi les donnees precedentes.
+## Vos données
 
-## Resilience reseau
-Les lectures sont rejouees (backoff exponentiel, `Retry-After` respecte, plafonne a 30 s) sur erreur de
-connexion, timeout et HTTP 429/502/503/504 ; jamais sur 400/401/403/404/500. Le test de connexion echoue
-vite (sans nouvelle tentative). Le chargement du modele utilise un delai de lecture dedie
-(`SYSON_BULK_TIMEOUT`). Nombre de tentatives et delai de chargement se reglent dans l'onglet Connexion
-(« Options reseau ») ou via `.env`. Une reponse non JSON (page de connexion SSO, proxy) donne un message explicite.
-
-## Valider sur des donnees reelles
-`python record_fixture.py --name mon_modele` enregistre le modele (anonymise par defaut) dans
-`tests/fixtures/real/` ; `pytest` rejoue alors des invariants sur chaque export (tests/test_real_models.py).
-
-## Developpement
-    pip install -r requirements-dev.txt
-    ruff check . && mypy . && pytest          # Python 3.11 et 3.12 verifies
-
-## Logs
-`logs/syson_explorer.log` (rotation 3 x 1 Mo) ; niveau via `SYSON_LOG_LEVEL` (DEBUG pour tracer chaque requete). Aucun jeton n'est journalise.
-
-## Pistes d'evolution
-Voir `ROADMAP.md` et `CHANGELOG.md`. Docker : `Dockerfile` fourni, non teste ici.
+Configuration, copies locales, logs et exports sont rangés **hors du dossier du programme** (Windows :
+`%LOCALAPPDATA%\SysON Explorer`). Mettre à jour, réinstaller ou supprimer le programme **ne touche pas** à vos données.
+Voir [Administration](docs/administration.md#où-sont-mes-données).
 
 ## Limites connues
-- Authentification et pagination reelles de ton instance non verifiees.
-- Connecteurs a plus de 2 extremites : seules les 2 premieres sont exploitees (signale dans `note`).
-- Pas de nœuds cliquables dans le diagramme (limite de Streamlit) : navigation via un menu.
-- Pas d'edition de modele (lecture seule par conception).
 
-## Depannage
-- `Cette application se lance avec : streamlit run app.py` : lancer via `streamlit run`.
-- `HTTP 404` : endpoint absent de ta version ; consulter `/swagger-ui/index.html`.
-- Beaucoup de « connecteurs non resolus » : envoyer `probe_output/` pour ajuster les extracteurs.
-- Tests : `pytest`.
+- Pas encore validé sur une instance SysON réelle (champs de l'API déduits de la spécification SysML v2).
+- Pas encore d'installateur `.exe` : sous Windows, Python 3.11+ est requis (voir la [stratégie de distribution](ROADMAP.md)).
+- Pas d'assistant de première configuration ni d'aide intégrée : la configuration se fait dans l'onglet 1.
+- Pas de mise à jour automatique : consultez la page des [versions](../../releases).
+- La synchronisation différentielle des copies locales n'est pas implémentée (rechargement complet).
 
-## Exemples fournis
-`examples/sample_model.sysml` (modele a importer), `examples/api_requests.md`,
-`examples/extracted_sample/` (CSV, JSON, Excel produits sur le modele synthetique).
+## Support
+
+Ouvrez un [ticket](../../issues) en joignant la version (`python launcher.py --version`) et le fichier
+`syson_explorer.log` du dossier des logs (jamais de mot de passe ni de jeton dedans).

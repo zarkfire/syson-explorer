@@ -13,7 +13,7 @@ from config import schema
 from extractors.base import cached_rows
 from models.index import ModelIndex
 
-TOOL_VERSION = "1.3"
+from config.version import __version__ as TOOL_VERSION  # noqa: E402,N812
 CORE_DATASETS = ["parts", "ports", "connectors", "exchanges", "packages"]
 
 

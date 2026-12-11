@@ -14,6 +14,7 @@ from config.settings import Settings
 from export.exporters import to_csv_zip, to_excel, to_json
 from models.index import ModelIndex
 from config.logging_setup import setup_logging
+from config.paths import prepare_runtime
 from services.extraction import Scope, available_datasets, extract_scope
 
 
@@ -28,7 +29,7 @@ def main() -> int:
     ap.add_argument("--scope-kind", default="model", choices=["model", "package", "part"])
     ap.add_argument("--scope-id")
     ap.add_argument("--no-descendants", action="store_true")
-    ap.add_argument("--out", default="extract_output")
+    ap.add_argument("--out", default=None, help="dossier de sortie (defaut : <exports>/extraction)")
     a = ap.parse_args()
     setup_logging()
     if a.scope_kind != "model" and not a.scope_id:
@@ -50,8 +51,8 @@ def main() -> int:
         return 1
     payload = extract_scope(idx, a.datasets, Scope(a.scope_kind, a.scope_id, not a.no_descendants),
                             proj["@id"], proj.get("name") or proj.get("declaredName") or "")
-    out = Path(a.out)
-    out.mkdir(exist_ok=True)
+    out = Path(a.out) if a.out else prepare_runtime().exports / "extraction"
+    out.mkdir(parents=True, exist_ok=True)
     if "csv" in a.formats:
         (out / "extraction_csv.zip").write_bytes(to_csv_zip(payload["data"]))
     if "xlsx" in a.formats:

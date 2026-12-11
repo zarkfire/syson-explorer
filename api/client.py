@@ -22,6 +22,20 @@ from api.errors import SysonConnectionError, SysonHttpError
 from config.settings import Settings
 
 log = logging.getLogger("syson.api")
+def explain_tls_error(detail: str) -> str:
+    """Message actionnable pour une erreur de certificat TLS (jamais de conseil de desactiver la verification)."""
+    low = detail.lower()
+    if "doesn't match" in low or "hostname" in low or "ip address mismatch" in low:
+        return ("Le certificat du serveur ne correspond pas au nom utilise dans l'URL. Utilisez dans l'URL exactement "
+                "le nom (ou l'adresse) prevu par le certificat, ou demandez a l'administrateur de SysON.")
+    if "expired" in low:
+        return "Le certificat du serveur SysON a expire : prevenez l'administrateur de SysON."
+    return ("Le certificat du serveur n'est pas reconnu par cet ordinateur (autorite inconnue : frequent avec un "
+            "certificat d'entreprise ou auto-signe). Demandez a votre service informatique le fichier de certificat de "
+            "l'autorite de certification (.pem), puis definissez la variable d'environnement REQUESTS_CA_BUNDLE avec "
+            "son chemin et relancez. Ne desactivez pas la verification TLS.")
+
+
 RETRY_STATUS = {429, 502, 503, 504}   # erreurs transitoires : seules ces reponses HTTP sont rejouees
 _MAX_RETRY_AFTER = 30.0
 _NEXT_RE = re.compile(r'<([^>]+)>\s*;\s*rel="?next"?')
@@ -64,6 +78,9 @@ class SysonClient:
                 resp = self.session.get(url, params=params,
                                         timeout=(self.settings.timeout, read_timeout),
                                         verify=self.settings.verify_ssl)
+            except requests.exceptions.SSLError as e:
+                # Un certificat refuse ne se corrige pas en reessayant : echec immediat, message explicite.
+                raise SysonConnectionError(f"Connexion securisee (TLS) refusee sur {url}. {explain_tls_error(str(e))}") from e
             except requests.Timeout as e:
                 error: Exception = SysonConnectionError(
                     f"Timeout apres {read_timeout:g}s sur {url} ({attempt + 1} tentative(s))")
@@ -71,6 +88,12 @@ class SysonClient:
             except requests.ConnectionError as e:
                 error = SysonConnectionError(f"Impossible de joindre {url} ({attempt + 1} tentative(s))")
                 error.__cause__ = e
+            except requests.exceptions.RequestException as e:      # URL mal formee, schema inconnu...
+                raise SysonConnectionError(f"Adresse ou requete invalide ({type(e).__name__}) : {e}. Verifiez l'URL "
+                                           "de SysON (elle doit commencer par http:// ou https://).") from e
+            except OSError as e:                                     # ex. chemin de certificat (REQUESTS_CA_BUNDLE) invalide
+                raise SysonConnectionError(f"Configuration reseau invalide : {e}. Verifiez le chemin du certificat "
+                                           "(REQUESTS_CA_BUNDLE) ou du proxy.") from e
             else:
                 if resp.ok:
                     return resp

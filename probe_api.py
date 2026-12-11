@@ -14,6 +14,7 @@ from pathlib import Path
 from api.client import SysonClient
 from api.errors import SysonError
 from config.logging_setup import setup_logging
+from config.paths import prepare_runtime
 from config.settings import Settings
 from models.element import type_counts
 
@@ -35,7 +36,7 @@ def main() -> int:
     ap.add_argument("--url")
     ap.add_argument("--project")
     ap.add_argument("--samples", type=int, default=3, help="echantillons par type")
-    ap.add_argument("--out", default="probe_output")
+    ap.add_argument("--out", default=None, help="dossier de sortie (defaut : <exports>/probe)")
     args = ap.parse_args()
     setup_logging()
 
@@ -43,7 +44,7 @@ def main() -> int:
     if args.url:
         settings.base_url = args.url
     client = SysonClient(settings)
-    out = Path(args.out)
+    out = Path(args.out) if args.out else prepare_runtime().exports / "probe"
 
     try:
         projects = client.list_projects(use_cache=False)
