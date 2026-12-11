@@ -1,6 +1,6 @@
 # Versions EXACTES testees des dependances d'execution (generees dans un environnement vierge, Python 3.12).
 # Regenerer : voir CONTRIBUTING.md. Utilise par bootstrap.py, Docker et l'installateur : installations reproductibles.
-altair==6.3.0
+altair==6.4.0
 annotated-types==0.8.0
 anyio==4.16.0
 attrs==26.1.0
