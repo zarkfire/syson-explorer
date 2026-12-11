@@ -1,5 +1,11 @@
 # Changelog
-## 1.4.0 (en preparation)
+## 1.4.1
+
+### Correctifs
+- Correction du démarrage et de l'arrêt du serveur sous Windows.
+- Amélioration de la gestion des processus du lanceur.
+- Fiabilisation des tests automatisés Windows.
+## 1.4.0 (Released)
 ### Distribution et installation (phase 2)
 - **Donnees separees du programme** : configuration, copies locales, logs, exports et sauvegardes sont stockes dans un
   dossier utilisateur (Windows : `%LOCALAPPDATA%\SysON Explorer`, Linux : `~/.local/share/syson-explorer`, Docker :
