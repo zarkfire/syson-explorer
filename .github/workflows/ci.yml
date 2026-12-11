@@ -56,6 +56,7 @@ jobs:
           python-version: "3.12"
       - name: Installation par le script reel (sans lancer)
         run: python scripts/bootstrap.py --no-launch
+
       - name: Lancement, verification de sante, arret
         shell: pwsh
         env:
@@ -63,16 +64,73 @@ jobs:
         run: |
           $py = ".\.venv\Scripts\python.exe"
           $p = Start-Process $py -ArgumentList "launcher.py","--no-browser","--port","8571" -PassThru -WindowStyle Hidden
+
+          # 1. Attendre que le serveur HTTP soit pret
           $ok = $false
           for ($i = 0; $i -lt 60; $i++) {
-            try { if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8571/_stcore/health).Content -eq "ok") { $ok = $true; break } } catch {}
+            try {
+              $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8571/_stcore/health
+              if ($response.StatusCode -eq 200 -and $response.Content.Trim() -eq "ok") {
+                $ok = $true
+                break
+              }
+            } catch {}
             Start-Sleep -Seconds 2
           }
-          if (-not $ok) { Get-Content "$env:SYSON_HOME\logs\streamlit.log" -ErrorAction SilentlyContinue; throw "serveur non demarre" }
-          & $py launcher.py --status
+
+          if (-not $ok) {
+            Get-Content "$env:SYSON_HOME\logs\streamlit.log" -ErrorAction SilentlyContinue
+            throw "serveur non demarre"
+          }
+
+          # 2. Attendre que le lanceur enregistre son instance
+          $registered = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            & $py launcher.py --status *> $null
+            if ($LASTEXITCODE -eq 0) {
+              $registered = $true
+              break
+            }
+            Start-Sleep -Seconds 1
+          }
+
+          if (-not $registered) {
+            throw "Le serveur repond mais son instance n'est pas enregistree"
+          }
+
+          # 3. Demander l'arret propre
           & $py launcher.py --stop
-          Start-Sleep -Seconds 3
-          try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8571/_stcore/health | Out-Null; throw "le serveur tourne encore" } catch { if ($_.Exception.Message -eq "le serveur tourne encore") { throw } }
+          if ($LASTEXITCODE -ne 0) {
+            throw "La commande d'arret a echoue"
+          }
+
+          # 4. Verifier que le serveur ne repond vraiment plus
+          $stillRunning = $false
+          for ($i = 0; $i -lt 15; $i++) {
+            try {
+              Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8571/_stcore/health | Out-Null
+              $stillRunning = $true
+            } catch {
+              $stillRunning = $false
+            }
+
+            if (-not $stillRunning) {
+              break
+            }
+            Start-Sleep -Seconds 1
+          }
+
+          if ($stillRunning) {
+            Write-Host "Diagnostic du processus lanceur :"
+            Get-CimInstance Win32_Process |
+              Where-Object { $_.Name -match "python" -or $_.CommandLine -match "streamlit" } |
+              Select-Object ProcessId, ParentProcessId, Name, CommandLine |
+              Format-List
+
+            throw "Le serveur tourne encore apres la commande d'arret"
+          }
+
+          Write-Host "Demarrage et arret verifies avec succes."
 
   docker:
     name: Image Docker (construction, sante, persistance)
