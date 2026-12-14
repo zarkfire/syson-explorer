@@ -13,8 +13,9 @@ explore un modele, extrait Parts / Ports / Connecteurs / echanges, les visualise
 
 ## Stockage local optionnel (v1.3)
 Par defaut rien n'est ecrit sur disque. Apres connexion, coche **« Conserver une copie locale de ce modele »**
-(onglet 2) : les donnees brutes de l'API sont enregistrees dans `local_data/models/` (un fichier SQLite par modele,
-cle = instance + projet, donc aucun ecrasement possible). L'onglet **8** permet de les rouvrir **sans SysON** : tous
+(onglet 2) : les donnees brutes de l'API sont enregistrees dans le dossier de donnees local (un fichier SQLite
+par modele, cle = instance + projet, donc aucun ecrasement possible ; dossier configurable par `SYSON_LOCAL_DIR`).
+L'onglet **8** permet de les rouvrir **sans SysON** : tous
 les onglets fonctionnent sur la copie, sans modification de leur logique.
 - **Fiabilite** : ecriture atomique (fichier temporaire verifie puis substitution), copie precedente conservee
   (restauration en un clic), verrou contre les ecritures simultanees, refus d'une copie vide, confirmation si la nouvelle
@@ -23,9 +24,14 @@ les onglets fonctionnent sur la copie, sans modification de leur logique.
   est seulement consignee dans l'historique.
 - **Securite** : aucun jeton, mot de passe ni identifiant d'URL n'est ecrit ; supprimer une copie ne contacte jamais SysON.
 - Dossier configurable : `SYSON_LOCAL_DIR`. Format versionne (schema 1, migrations prevues).
-- **Pas encore implemente** : l'actualisation *differentielle* (comparaison local/distant, ajoutes/modifies/supprimes,
-  application partielle). La spec OMG la permet (commits immuables, `change`), mais SysON n'expose qu'un commit
-  synthetique par projet : voir le document d'architecture et ROADMAP.md.
+- **Comparaison** : l'onglet 9 compare deux instantanes (modele courant et/ou copies locales) par identifiant
+  stable et empreinte (`services/compare.py::compare_snapshots`), en lecture seule.
+- **Donnees locales utilisateur** (onglet 11) : `services/local_store.py` enregistre requetes, jeux et annotations
+  dans `<dossier de donnees>/<project_id>/{queries,sets,annotations}.json` (ecriture atomique, fichier corrompu
+  mis de cote en `.corrupt`) ; `services/selection.py` fournit les operations ensemblistes.
+- **Pas encore implemente** : l'actualisation *differentielle* (application partielle des changements). La spec OMG
+  la permet (commits immuables, `change`), mais SysON n'expose qu'un commit synthetique par projet : voir le document
+  d'architecture et ROADMAP.md.
 
 ## Nouveautes de la v1.2 (details : CHANGELOG.md)
 - **Onglet 7 « Explorateur »** : trois panneaux (arbre | fiche de l'element | relations). L'arbre suit la possession
@@ -42,11 +48,10 @@ les onglets fonctionnent sur la copie, sans modification de leur logique.
   directions de ports hors delegation, element sans nom) et `info`. Une absence licite en SysML v2 n'est jamais une
   erreur. Lecture seule ; resultat memorise, exportable en CSV, avec passerelle vers l'Explorateur.
 
-### Modules presents mais non exposes dans l'interface
-`services/search.py` (utilise par l'Explorateur), `query.py` (requetes combinables), `compare.py`, `submodel.py`,
-`selection.py`, `local_store.py` (donnees **locales** : jeux, annotations, requetes ; jamais envoyees a SysON),
-`navigation.py` et `element_view.py` (utilises), `models/relations.py` (utilise). Ils sont testes mais n'ont pas ete
-valides fonctionnellement avec toi : seuls ceux marques « utilise » alimentent l'interface.
+### Modules presents dans l'interface
+Tous les services alimentent l'interface : `search.py`, `compare.py` (elements, jeux, instantanes), `submodel.py`,
+`navigation.py`, `element_view.py`, `models/relations.py`, ainsi que `query.py`, `selection.py` et `local_store.py`
+(onglet 11 : requetes combinables, jeux d'elements, annotations locales ; jamais envoyes a SysON).
 
 ## Installation (Python 3.11+)
     python -m venv .venv
@@ -82,6 +87,9 @@ valides fonctionnellement avec toi : seuls ceux marques « utilise » alimentent
 | 6. Diagnostic | contenu reel du modele, references non resolues, recommandations, rapport JSON, **controle de coherence a gravites** (export CSV) |
 | 8. Modeles locaux | copies locales (SQLite) : liste, ouverture hors-ligne, verification d'integrite, restauration de la copie precedente, historique, suppression locale |
 | 7. Explorateur | **arborescence + fiche + relations**, recherche globale, filtre par type, retour/avancer/parent, graphe de voisinage |
+| 9. Comparaison | deux elements cote a cote (proprietes, relations, differences), deux jeux d'identifiants (communs / seulement A / seulement B) ou deux instantanes (modele courant / copies locales) par identifiant stable + empreinte ; export JSON / CSV |
+| 10. Sous-modele | element racine + descendants, elements references par profondeur (0 a 5), JSON rechargeable, references sortantes listees et exportables |
+| 11. Requetes et jeux | requetes combinables (AND/OR) executables et enregistrees localement, jeux d'identifiants et operations ensemblistes, annotations locales (statut, tags, commentaire) |
 
 ## Architecture
     app.py            point d'entree Streamlit
@@ -104,13 +112,16 @@ valides fonctionnellement avec toi : seuls ceux marques « utilise » alimentent
   (reference introuvable) sont affiches explicitement, et comptes dans les metadonnees d'export.
 - Definition et usage sont distingues (`kind`), de meme que les usages de reference (`is_reference`).
 - Les Memberships et autres relations sont transparents pour la hierarchie.
-- Endpoints limites a ceux documentes par SysON ; pagination : `Link rel="next"` suivi si present,
-  `SYSON_PAGE_SIZE` vide par defaut.
+- Endpoints limites a ceux documentes par SysON ; pagination : `Link rel="next"` suivi si present
+  et seulement sur la meme origine et sous le chemin de l'API configuree, `SYSON_PAGE_SIZE` vide par defaut.
+- Un type de relation inconnu n'est jamais devine : il est signale par le Diagnostic pour etre
+  ajoute a `connector_types` dans `config/schema_overrides.json`.
 
 ## Sens des echanges (important)
 Les colonnes `end1_*` / `end2_*` suivent l'**ordre des extremites dans le modele** ; ce n'est **pas** un
-sens de communication. Un sens n'existe que pour les flux (`FlowConnectionUsage`, `ItemFlow`) : la colonne
-`sens` vaut alors `end1 -> end2 (flux : ordre des extremites)`, sinon `non defini`. `end1_port_direction` /
+sens de communication. Un sens n'existe que pour les flux (`FlowConnectionUsage`, `ItemFlow`, `FlowUsage`) :
+la colonne `sens` vaut alors `end1 -> end2 (flux : ordre des extremites)` ; pour les autres relations orientees
+(`Dependency`, `SuccessionAsUsage`), `end1 -> end2 (sens defini par la relation)` ; sinon `non defini`. `end1_port_direction` /
 `end2_port_direction` rappellent la direction (`in`/`out`/`inout`) des ports quand le modele la definit.
 La matrice N2 compte les connexions non orientees dans les deux sens et les flux dans le sens defini.
 > Migration depuis la v1.0 : les colonnes `source_*` / `target_*` des exports sont devenues `end1_*` / `end2_*`.

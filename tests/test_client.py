@@ -67,3 +67,30 @@ def test_connection_error(client):
 def test_bearer_header():
     c = SysonClient(Settings(base_url=BASE, auth_mode="bearer", token="abc"))
     assert c.session.headers["Authorization"] == "Bearer abc"
+
+
+@responses.activate
+def test_pagination_refuses_foreign_origin_without_leaking_credentials():
+    responses.get(API + "/projects", json=[{"@id": "a"}],
+                  headers={"Link": '<http://evil.test/steal>; rel="next"'})
+    c = SysonClient(Settings(base_url=BASE, timeout=2, auth_mode="bearer", token="SECRET"))
+    with pytest.raises(SysonConnectionError):
+        c.list_projects()
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_pagination_refuses_link_outside_api_path():
+    responses.get(API + "/projects", json=[{"@id": "a"}],
+                  headers={"Link": f'<{BASE}/autre/projects?page=2>; rel="next"'})
+    with pytest.raises(SysonConnectionError):
+        SysonClient(Settings(base_url=BASE, timeout=2)).list_projects()
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_pagination_accepts_relative_link_on_same_api(client):
+    responses.get(API + "/projects", json=[{"@id": "a"}],
+                  headers={"Link": '</api/rest/projects?page=2>; rel="next"'})
+    responses.get(API + "/projects?page=2", json=[{"@id": "b"}])
+    assert [p["@id"] for p in client.list_projects()] == ["a", "b"]

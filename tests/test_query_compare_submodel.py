@@ -5,7 +5,7 @@ import pytest
 
 from models.index import ModelIndex
 from models.relations import relation_graph
-from services.compare import compare_elements, compare_sets
+from services.compare import compare_elements, compare_sets, compare_snapshots
 from services.query import PRESETS, Criterion, Query, run_query, validate
 from services.submodel import extract_submodel
 
@@ -88,6 +88,29 @@ def test_compare_elements(idx, graph):
     assert status["isConjugated"] == "seulement A" and r["n_differences"] >= 2
     with pytest.raises(KeyError):
         compare_elements(idx, graph, "dataIn", "absent")
+
+
+def test_compare_snapshots_by_stable_id_and_fingerprint():
+    before = [
+        {"@id": "x", "@type": "PartUsage", "declaredName": "X", "val": 1},
+        {"@id": "y", "@type": "PartUsage", "declaredName": "Y"},
+        {"@id": "old", "@type": "PortUsage", "declaredName": "Ancien"},
+        {"@type": "PartUsage", "declaredName": "Sans id"},
+    ]
+    after = [
+        {"@id": "x", "@type": "PartUsage", "declaredName": "X", "val": 2},
+        {"@id": "y", "@type": "PartUsage", "declaredName": "Y"},
+        {"@id": "new", "@type": "PortUsage", "declaredName": "Nouveau"},
+    ]
+    r = compare_snapshots(before, after)
+    assert (r["added"], r["deleted"], r["modified"], r["unchanged"]) == (1, 1, 1, 1)
+    assert (r["ignored_a"], r["ignored_b"]) == (1, 0)
+    rows = {row["id"]: row for row in r["changes"]}
+    assert set(rows) == {"x", "old", "new"}
+    assert rows["x"]["statut"] == "modifie" and rows["x"]["champs_modifies"] == "val"
+    assert rows["old"]["statut"] == "supprime" and rows["new"]["statut"] == "ajoute"
+    same = compare_snapshots(after, after)
+    assert same["changes"] == [] and same["unchanged"] == 3
 
 
 def test_compare_sets(idx):

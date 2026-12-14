@@ -1,5 +1,74 @@
 # Pistes d'amelioration
 
+## Plan au 14 decembre 2026 (etat audite : v1.4.1 + 6 fichiers modifies non commites)
+
+### Constats de l'audit
+- Tests : 265 reussis, 3 echoues, 16 ignores. `mypy` : 3 erreurs. `ruff` : propre.
+- **Securite (P0)** : `api/client.py::get_all` suit toujours `Link rel="next"` sans verifier l'origine ;
+  un lien externe recoit l'en-tete `Authorization`. `AUDIT.md` le declarait corrige a tort.
+- **Modifications en cours = regressions** : `ConnectorExtractor` accepte des types inconnus portant deux champs
+  d'extremite (contraire au principe « aucune relation inventee ») ; `build_overview_dot` change le format d'etiquette
+  sans mettre a jour son test ; erreurs `mypy` dans `services/diagnostics.py:176` et `ui/analysis.py:113`.
+- **Bug UI** : « Voisinage d'une Part » ajoute tous les connecteurs incomplets sans Part resolue, meme hors sujet.
+- **Test fragile** : `tests/test_tls.py` utilise un certificat sans `keyUsage`, refuse par OpenSSL 3 (Python 3.13).
+- **Code non expose** : `services/query.py`, `compare.py`, `submodel.py`, `selection.py`, `local_store.py`
+  (~456 lignes, testes) n'alimentent pas l'interface.
+- **Validation reelle absente** : aucune fixture SysON reelle (`tests/fixtures/real/` vide) ; 16 tests ignores.
+- **Documentation contradictoire** : `app.py` annonce 6 onglets (8 reels) ; `docs/developpement.md` cite encore
+  `local_data/models/`.
+
+### Phase 0 - Remettre la base au vert (prerequis a toute fonctionnalite)
+| # | Action | Effort | Etat |
+|---|---|---|---|
+| 0.1 | Valider l'origine et le chemin du `Link rel="next"` dans `api/client.py::get_all` + test dedie | faible | fait |
+| 0.2 | Trancher le WIP connecteurs/diagnostic/graphe : signaler les types inconnus (pas de devinette), aligner tests et doc | moyen | fait |
+| 0.3 | Corriger les 2 erreurs `mypy` du WIP et l'erreur pre-existante `config/watchdog.py:25` | faible | fait |
+| 0.4 | Corriger le rattachement des connecteurs incomplets dans « Voisinage d'une Part » | faible | fait |
+| 0.5 | Fiabiliser le certificat de test TLS (`keyUsage`) | faible | fait |
+| 0.6 | Capturer un export SysON reel anonymise (`probe_api.py`, `record_fixture.py`) et l'ajouter aux fixtures | moyen (depend de l'acces SysON) | en attente |
+
+Etat au 14 decembre 2026 : 0.1 a 0.5 faits (271 tests passent, 16 ignores, `mypy` et `ruff` propres).
+0.6 reste en attente d'un export SysON reel anonymise.
+
+### Phase 1 - Exposer les services deja developpes (valeur immediate, risque faible)
+| # | Fonctionnalite | Base existante | Effort | Etat |
+|---|---|---|---|---|
+| 1.1 | **Comparaison de deux elements / deux jeux** cote a cote (onglet dedie) | `services/compare.py`, `element_view.py` | faible | fait |
+| 1.2 | **Comparaison de deux instantanes** d'un modele (copies locales ou local/distant) par identifiant stable + empreinte | `storage/model_store.py` (empreinte), `compare.py` | moyen | fait |
+| 1.3 | **Requetes combinables enregistrees** et **jeux d'elements / annotations locales** | `query.py`, `selection.py`, `local_store.py` | moyen | fait |
+| 1.4 | **Extraction de sous-modele** (export JSON rejouable, references sortantes listees) | `submodel.py` | faible | fait |
+
+Etat au 14 decembre 2026 : Phase 1 terminee - 1.1 et 1.2 ajoutes a l'onglet 9, 1.4 a l'onglet 10, 1.3 a l'onglet 11.
+Reste 0.6 en attente d'un export SysON reel anonymise avant la Phase 2.
+
+### Phase 2 - Analyses metier (apres validation sur donnees reelles, phase 0.6)
+| # | Fonctionnalite | Valeur | Effort |
+|---|---|---|---|
+| 2.1 | **Tracabilite Requirements <-> Parts** (satisfy, verify, derive, allocations) avec matrice et liste des relations non resolues | elevee | eleve |
+| 2.2 | **Matrice d'interfaces detaillee** (N2 par type d'item ou par port) et export Excel | moyenne | moyen |
+| 2.3 | **Vues Actions / Etats** (comportements, transitions) | elevee | eleve |
+| 2.4 | **Analyse d'impact et reutilisation des definitions** (specialisation, heritage transitif) | elevee | eleve |
+
+### Phase 3 - Distribution et experience utilisateur (suite de la phase 2 distribution)
+| # | Fonctionnalite | Effort |
+|---|---|---|
+| 3.1 | Assistant de premiere configuration, page d'accueil, aide integree, diagnostic de connexion detaille | moyen |
+| 3.2 | Installateur Windows `.exe` (Inno Setup, Python embarque, sans droits administrateur) | eleve |
+| 3.3 | Publication automatisee et test sur Windows propre | moyen |
+
+### Phase 4 - Performance et navigation
+| # | Fonctionnalite | Effort |
+|---|---|---|
+| 4.1 | Synchronisation differentielle atomique local/distant (apres 1.2 et validation des commits SysON) | eleve |
+| 4.2 | Chargement incremental / cache disque pour tres gros modeles (profiler d'abord) | eleve |
+| 4.3 | Navigation par pages (reruns rapides), historique retour/avance etendu, recherche sur tous les attributs | moyen |
+| 4.4 | Noeuds cliquables dans les diagrammes, hierarchie imbriquee et zoom sur sous-systeme | moyen |
+
+### Ordre recommande
+Phase 0 complete, puis 1.1 et 1.4 (rapides), puis 0.6 des que l'acces SysON est disponible, puis Phase 2.
+La Phase 3 peut avancer en parallele (independante des donnees).
+
+
 ## Distribution et installation (en cours)
 | Phase | Contenu | Etat |
 |---|---|---|

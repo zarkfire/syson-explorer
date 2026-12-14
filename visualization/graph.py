@@ -13,6 +13,29 @@ PORT_FILL = "#ffffff"
 CONN_FILL = "#fff4d6"
 UNRES_COLOR = "#c0392b"
 
+_TYPE_COLORS = ("#0072B2", "#E69F00", "#009E73", "#CC79A7", "#D55E00", "#56B4E9",
+                "#6A3D9A", "#8C6D31", "#1B9E77", "#E7298A", "#7570B3", "#A6761D")
+_TYPE_FONT_COLORS = ("#ffffff", "#17202A", "#ffffff", "#17202A", "#ffffff", "#17202A",
+                     "#ffffff", "#ffffff", "#17202A", "#ffffff", "#ffffff", "#17202A")
+_TYPE_SHAPES = ("ellipse", "hexagon", "diamond", "component", "octagon", "parallelogram",
+                "box", "invhouse", "trapezium", "doublecircle", "folder", "note")
+_KNOWN_TYPE_ORDER = ("ConnectionUsage", "FlowConnectionUsage", "FlowUsage",
+                     "SuccessionFlowConnectionUsage", "SuccessionAsUsage", "ItemFlow",
+                     "InterfaceUsage", "Dependency", "BindingConnectorAsUsage",
+                     "ConnectorAsUsage", "Connector")
+
+
+def connector_style_map(types: Iterable[str]) -> dict[str, dict[str, str]]:
+    """Styles stables et distincts pour les types de connecteurs d'un diagramme."""
+    kinds = set(types)
+    unknown = sorted(kinds - set(_KNOWN_TYPE_ORDER))
+    positions = {kind: i for i, kind in enumerate(_KNOWN_TYPE_ORDER) if kind in kinds}
+    positions.update({kind: len(_KNOWN_TYPE_ORDER) + i for i, kind in enumerate(unknown)})
+    return {kind: {"color": _TYPE_COLORS[i % len(_TYPE_COLORS)],
+                   "fontcolor": _TYPE_FONT_COLORS[i % len(_TYPE_FONT_COLORS)],
+                   "shape": _TYPE_SHAPES[i % len(_TYPE_SHAPES)]}
+            for kind, i in positions.items()}
+
 
 def _q(value) -> str:
     return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
@@ -78,27 +101,36 @@ class _Builder:
 
 
 def build_exchange_dot(rows: Iterable[dict], ports_by_id: dict[str, dict] | None = None,
-                       connector_as_node: bool = True, rankdir: str = "LR") -> tuple[str, dict[str, str]]:
+                       connector_as_node: bool = True, rankdir: str = "LR",
+                       label_mode: str = "Nom + type") -> tuple[str, dict[str, str]]:
     """Retourne (dot, registre noeud->id) pour une liste de lignes ConnectorExtractor."""
+    rows = list(rows)
+    styles = connector_style_map(str(row.get("@type", "?")) for row in rows)
     b = _Builder(ports_by_id)
     for row in rows:
         s, t = b.endpoint(row, "end1"), b.endpoint(row, "end2")
         directed = bool(row.get("directed"))
         arrow = "normal" if directed else "none"
-        label = row.get("name") or "(connecteur sans nom)"
+        kind = str(row.get("@type", "?"))
+        style = styles[kind]
+        name = row.get("name") or "(connecteur sans nom)"
+        label = {"Nom + type": f"{name}\n[{kind}]", "Nom": name,
+                 "Type": kind, "Aucune": ""}.get(label_mode, f"{name}\n[{kind}]")
         item = row.get("item")
         if item and item != "non renseigne":
             label += f"\n<{item}>"
         if connector_as_node:
             c, new = b._node(("conn", row["id"]))
             if new:
-                b.loose.append(f'{c} [label={_q(label)}, shape=ellipse, style=filled, '
-                               f'fillcolor="{CONN_FILL}", tooltip={_q(row["@type"] + " " + row["id"])}];')
+                b.loose.append(f'{c} [label={_q(label)}, shape={style["shape"]}, style=filled, '
+                               f'fillcolor="{style["color"]}", fontcolor="{style["fontcolor"]}", '
+                               f'tooltip={_q(kind + " " + row["id"])}];')
                 b.registry[c] = row["id"]
-            b.edges.append(f"{s} -> {c} [arrowhead=none];")
-            b.edges.append(f"{c} -> {t} [arrowhead={arrow}];")
+            b.edges.append(f'{s} -> {c} [arrowhead=none, color="{style["color"]}"];')
+            b.edges.append(f'{c} -> {t} [arrowhead={arrow}, color="{style["color"]}"];')
         else:
-            b.edges.append(f"{s} -> {t} [label={_q(label)}, arrowhead={arrow}, dir=forward];")
+            b.edges.append(f'{s} -> {t} [label={_q(label)}, arrowhead={arrow}, dir=forward, '
+                           f'color="{style["color"]}", fontcolor="{style["color"]}"];')
 
     dup = Counter(b.parts.values())
     out = ["digraph G {", f"  rankdir={rankdir}; compound=true; nodesep=0.4; ranksep=0.9;",
@@ -115,28 +147,50 @@ def build_exchange_dot(rows: Iterable[dict], ports_by_id: dict[str, dict] | None
     return "\n".join(out), b.registry
 
 
-def build_overview_dot(rows: Iterable[dict], rankdir: str = "LR") -> str:
-    """Vue d'ensemble : une arete par couple de Parts, etiquetee par le nombre de connecteurs.
+def build_overview_dot(rows: Iterable[dict], rankdir: str = "LR", label_mode: str = "Type + nombre") -> str:
+    """Vue d'ensemble : aretes regroupees par paire de Parts et type de connecteur.
 
-    Fleche uniquement pour les flux orientes ; les connexions non orientees sont regroupees sans fleche.
+    Fleche pour les relations orientees ; les connexions non orientees sont regroupees sans fleche.
     """
     pairs: Counter = Counter()
     names: dict[str, str] = {}
+    orphans: set[str] = set()
+    rows = list(rows)
+    styles = connector_style_map(str(r.get("@type", "?")) for r in rows)
     for r in rows:
-        s, t = r.get("end1_part_id"), r.get("end2_part_id")
-        if not s or not t:
-            continue
-        names[s], names[t] = r.get("end1_part_name") or s, r.get("end2_part_name") or t
+        endpoints = []
+        for side in ("end1", "end2"):
+            pid = r.get(f"{side}_part_id")
+            if pid:
+                names[pid] = r.get(f"{side}_part_name") or pid
+                endpoints.append(pid)
+            else:
+                orphan = f"orphan:{r['id']}:{side}"
+                note = r.get(f"{side}_note") or "cible absente"
+                names[orphan] = f"Non rattaché — {r.get('name') or r['id']} ({side})\n{note[:70]}"
+                orphans.add(orphan)
+                endpoints.append(orphan)
+        s, t = endpoints
         directed = bool(r.get("directed"))
-        key = (s, t, True) if directed else (*sorted((s, t)), False)
+        kind = str(r.get("@type", "?"))
+        key = (s, t, True, kind) if directed else (*sorted((s, t)), False, kind)
         pairs[key] += 1
     ids = {pid: f"p{i}" for i, pid in enumerate(names)}
     out = ["digraph G {", f"  rankdir={rankdir};",
            '  node [fontname="Helvetica", shape=box, style="rounded,filled", '
            f'fillcolor="{PART_FILL}"]; edge [fontname="Helvetica", fontsize=9];']
-    out += [f"  {n} [label={_q(names[pid])}];" for pid, n in ids.items()]
-    for (s, t, directed), c in pairs.items():
-        out.append(f'  {ids[s]} -> {ids[t]} [label="{c}", arrowhead={"normal" if directed else "none"}];')
+    for pid, n in ids.items():
+        if pid in orphans:
+            out.append(f'  {n} [label={_q(names[pid])}, shape=box, style="dashed,filled", '
+                       f'fillcolor="#FDEDEC", color="{UNRES_COLOR}", fontcolor="{UNRES_COLOR}"];')
+        else:
+            out.append(f"  {n} [label={_q(names[pid])}];")
+    for (s, t, directed, kind), c in pairs.items():
+        style = styles[kind]
+        label = {"Type + nombre": f"{kind} ({c})", "Type": kind, "Aucune": ""}.get(label_mode, f"{kind} ({c})")
+        out.append(f'  {ids[s]} -> {ids[t]} [label={_q(label)}, '
+                   f'arrowhead={"normal" if directed else "none"}, color="{style["color"]}", '
+                   f'fontcolor="{style["color"]}", penwidth=2];')
     out.append("}")
     return "\n".join(out)
 

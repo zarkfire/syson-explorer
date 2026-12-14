@@ -1,4 +1,21 @@
 # Changelog
+## Non publie
+### Ajoute
+- **Onglet 9. Comparaison** : deux elements cote a cote (proprietes, relations, differences), deux jeux
+  d'identifiants (communs, seulement A, seulement B) ou deux instantanes d'un modele (modele courant et/ou
+  copies locales : ajoutes, supprimes, modifies avec champs modifies, inchanges) par identifiant stable et
+  empreinte ; exports JSON et CSV (`services/compare.py`).
+- **Onglet 10. Sous-modele** : element racine + descendants, elements references par profondeur (0 a 5),
+  JSON rechargeable, references sortantes listees et exportables (`services/submodel.py`).
+- **Onglet 11. Requetes et jeux** : requetes combinables (AND/OR, portee, predefinis) executees, enregistrees,
+  rechargees et supprimees ; jeux d'identifiants et operations ensemblistes ; annotations locales (statut,
+  tags, commentaire). Donnees stockees uniquement sur le poste, jamais envoyees a SysON
+  (`services/query.py`, `selection.py`, `local_store.py`).
+### Corrige
+- Pagination : un `Link rel="next"` hors de l'origine ou du chemin de l'API est refuse.
+- Types de connecteurs inconnus : signales par le Diagnostic, jamais devines.
+- Voisinage d'une Part : seuls les connecteurs incomplets lies a la Part sont ajoutes.
+- `mypy` : 3 erreurs corrigees ; certificat TLS de test fiabilise.
 ## 1.4.1
 
 ### Correctifs
@@ -45,7 +62,8 @@
 - Tri des racines de l'arbre (elements nommes d'abord) pour qu'un grand modele n'occulte pas les packages.
 ### Note
 - Des modules arrives hors de ce lot (`query`, `compare`, `submodel`, `selection`, `local_store`, ...) sont conserves
-  mais non exposes ; la tolerance de complexite `C901` de `ruff` est limitee a `query.py` et `relations.py`.
+  (compare et submodel sont exposes depuis les onglets 9 et 10) ; la tolerance de complexite `C901` de `ruff` est
+  limitee a `query.py` et `relations.py`.
 ## 1.1  (premier lot de la feuille de route : fiabilisation)
 **Corrige**
 - **Python 3.11** : `visualization/graph.py` contenait une f-string avec `\n`, invalide en 3.11 (l'application
