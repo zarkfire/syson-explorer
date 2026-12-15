@@ -62,7 +62,8 @@
 - Tri des racines de l'arbre (elements nommes d'abord) pour qu'un grand modele n'occulte pas les packages.
 ### Note
 - Des modules arrives hors de ce lot (`query`, `compare`, `submodel`, `selection`, `local_store`, ...) sont conserves
-  mais non exposes ; la tolerance de complexite `C901` de `ruff` est limitee a `query.py` et `relations.py`.
+  (compare et submodel sont exposes depuis les onglets 9 et 10) ; la tolerance de complexite `C901` de `ruff` est
+  limitee a `query.py` et `relations.py`.
 ## 1.1  (premier lot de la feuille de route : fiabilisation)
 **Corrige**
 - **Python 3.11** : `visualization/graph.py` contenait une f-string avec `\n`, invalide en 3.11 (l'application

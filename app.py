@@ -1,4 +1,4 @@
-"""Point d'entree Streamlit : `streamlit run app.py` (6 onglets : connexion a diagnostic)."""
+"""Point d'entree Streamlit : `streamlit run app.py`."""
 from __future__ import annotations
 
 from typing import Any
@@ -12,12 +12,15 @@ from config.logging_setup import setup_logging
 from config.settings import Settings
 from models.element import Element, type_counts
 from ui.analysis import render_exchanges, render_parts
+from ui.compare import render_compare
 from ui.compat import show_df
 from ui.diagnostic import render_diagnostic
 from ui.explorer import render_explorer
 from ui.local_models import render_local_models, render_save_option, render_source_banner
+from ui.query_sets import render_queries_sets
 from ui.state import begin_run, fetch_elements, refresh_model, render_status
 from ui.extraction import render_extraction
+from ui.submodel import render_submodel
 from ui.connection import connection_form
 
 if get_script_run_ctx() is None:
@@ -30,9 +33,11 @@ st.title("Explorateur SysML v2 - SysON")
 
 render_source_banner()
 
-tab_conn, tab_explore, tab_parts, tab_ex, tab_extract, tab_diag, tab_explorer, tab_local = st.tabs(
+(tab_conn, tab_explore, tab_parts, tab_ex, tab_extract, tab_diag, tab_explorer, tab_local, tab_compare,
+ tab_sub, tab_queries) = st.tabs(
     ["1. Connexion", "2. Exploration", "3. Analyse des Parts", "4. Echanges", "5. Extraction",
-     "6. Diagnostic", "7. Explorateur", "8. Modeles locaux"])
+     "6. Diagnostic", "7. Explorateur", "8. Modeles locaux", "9. Comparaison", "10. Sous-modele",
+     "11. Requetes et jeux"])
 
 with tab_conn:
     client = connection_form(Settings.from_env())
@@ -54,7 +59,7 @@ def render_explore():
         st.session_state["project_id"] = pid
         st.session_state["project_name"] = choice.split("  [")[0]
         if st.button("Rafraichir les donnees"):
-            refresh_model(client)         # cache du client + index des onglets 3 a 6
+            refresh_model(client)         # cache du client + index de tous les onglets d'analyse
             st.rerun()
         elements = fetch_elements(client, pid)
     except SysonError as e:
@@ -120,3 +125,15 @@ with tab_explorer:
 
 with tab_local:
     render_local_models()
+
+with tab_compare:
+    if (ctx := _needs_project()):
+        render_compare(*ctx)
+
+with tab_sub:
+    if (ctx := _needs_project()):
+        render_submodel(*ctx)
+
+with tab_queries:
+    if (ctx := _needs_project()):
+        render_queries_sets(*ctx)

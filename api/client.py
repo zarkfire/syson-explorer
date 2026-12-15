@@ -6,7 +6,8 @@ Endpoints utilises (documentes dans le cookbook SysON) :
   GET /projects/{pid}/commits/{cid}/elements
   GET /projects/{pid}/commits/{cid}/elements/{eid}
 La pagination n'est pas documentee cote SysON : on suit un en-tete Link rel="next"
-s'il existe, et on n'envoie page[size] que si configure.
+s'il existe, et on n'envoie page[size] que si configure. Un lien hors de l'origine et du
+chemin de l'API configuree est refuse (jamais d'envoi d'en-tete d'authentification ailleurs).
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import re
 import time
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 import requests
 
@@ -107,6 +109,15 @@ class SysonClient:
             self._sleep(delay)
         raise AssertionError("inatteignable")  # pragma: no cover
 
+    def _is_api_url(self, url: str) -> bool:
+        """Vrai si l'URL reste sur l'origine et sous le chemin de l'API configuree."""
+        root = urlsplit(self.settings.api_root)
+        target = urlsplit(url)
+        root_path = root.path.rstrip("/")
+        return (target.scheme.lower() == root.scheme.lower()
+                and target.netloc.lower() == root.netloc.lower()
+                and (target.path == root_path or target.path.startswith(root_path + "/")))
+
     @staticmethod
     def _json(resp: requests.Response, url: str) -> Any:
         try:
@@ -149,7 +160,11 @@ class SysonClient:
             if on_page:
                 on_page(len(items))
             m = _NEXT_RE.search(resp.headers.get("Link", ""))
-            next_url, params = (m.group(1) if m else None), None
+            candidate = urljoin(next_url, m.group(1)) if m else None
+            if candidate and not self._is_api_url(candidate):
+                raise SysonConnectionError(
+                    f"Lien de pagination refuse (hors de l'API SysON) : {candidate}")
+            next_url, params = candidate, None
         log.info("GET %s -> %d element(s)", path, len(items))
         self._cache[key] = (time.time(), items)
         return items

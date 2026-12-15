@@ -57,4 +57,8 @@ def test_quotes_are_escaped():
 def test_overview_counts_pairs():
     rows, _ = _rows()
     dot = build_overview_dot(rows)
-    assert 'label="1"' in dot and dot.count("->") == 1   # c2 est non resolu : exclu
+    assert 'label="ConnectionUsage (1)"' in dot
+    assert 'label="FlowConnectionUsage (1)"' in dot
+    assert "Non rattaché" in dot                             # c2 : extremite non resolue affichee
+    assert dot.count("->") == 2
+    assert 'label=""' in build_overview_dot(rows, label_mode="Aucune")

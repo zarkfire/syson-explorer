@@ -2,7 +2,8 @@
 
 Application web **locale** pour explorer et analyser des modèles **SysML v2** hébergés dans **SysON**
 (via son API REST) : arborescence du modèle, Parts, Ports, connecteurs, échanges, chemins de communication,
-contrôle de cohérence, exports Excel/CSV/JSON, et copies locales utilisables **sans connexion à SysON**.
+contrôle de cohérence, comparaison (dont instantanés), extraction de sous-modèle, requêtes et annotations locales,
+exports Excel/CSV/JSON, et copies locales utilisables **sans connexion à SysON**.
 
 > **Lecture seule.** SysON Explorer ne modifie jamais votre modèle dans SysON.
 > **État de validation.** L'application est testée sur des modèles synthétiques et des serveurs simulés, **pas encore

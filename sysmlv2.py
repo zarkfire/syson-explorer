@@ -42,7 +42,7 @@ class SysMLElement:
     def __init__(self, data: dict, api: "SysMLv2API"):
         self.data = data
         self.api = api
-        self._relationships_cache = None
+        self._relationships_cache: Optional[list[SysMLRelationship]] = None
 
     # IDENTITY
 
@@ -1566,7 +1566,7 @@ class SysMLv2API:
         ]
 
         if direction is None and element is not None:
-            element._relationships_cache = relationships
+            element._relationships_cache = relationships #1569
 
         return relationships
 

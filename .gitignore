@@ -27,3 +27,5 @@ extract_output/
 *.sqlite3
 *.sqlite3.bak
 *.sqlite3.tmp-*
+
+.idea/

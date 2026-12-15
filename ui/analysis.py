@@ -11,11 +11,11 @@ import extractors.connectors
 import extractors.parts
 import extractors.ports  # noqa: F401
 from extractors.base import cached_rows
-from models.index import ModelIndex
+from models.index import ModelIndex, is_relationship
 from ui.compat import show_df
 from ui.paths import render_paths
 from ui.state import INDEX_PREFIX, fetch_elements, render_status
-from visualization.graph import build_exchange_dot, build_overview_dot
+from visualization.graph import build_exchange_dot, build_overview_dot, connector_style_map
 from services.exchanges import connectors_of_part, exchanges_between, n2_matrix
 
 log = logging.getLogger("syson.ui")
@@ -45,6 +45,23 @@ def _df(rows: list[dict], cols: list[str] | None = None) -> pd.DataFrame:
     if cols and not df.empty:
         df = df[[c for c in cols if c in df.columns]]
     return df
+
+
+def element_choices(idx: ModelIndex, query: str = "", limit: int = 300) -> dict[str, str]:
+    """Elements selectionnables (hors relations techniques), filtres par recherche : libelle -> id."""
+    q = query.strip().lower()
+    pairs: list[tuple[str, str]] = []
+    for el in idx.elements:
+        eid = el.get("@id")
+        kind = str(el.get("@type", "?"))
+        if not eid or is_relationship(kind):
+            continue
+        label = f"{idx.path(eid)}  ({kind})"
+        if q and q not in f"{label} {eid}".lower():
+            continue
+        pairs.append((label, eid))
+    pairs.sort(key=lambda p: p[0].lower())
+    return {f"{label}  [{eid}]": eid for label, eid in pairs[:limit]}
 
 
 def render_parts(client, project_id: str) -> None:
@@ -99,16 +116,36 @@ def render_exchanges(client, project_id: str) -> None:
         render_paths(idx, labels)
         return
     inc = st.checkbox("Inclure les sous-parts", True, key="ex_inc")
+    show_incomplete = st.checkbox("Afficher aussi les liens avec extrémités non rattachées", True,
+                                  key="ex_incomplete")
+    all_connectors = cached_rows(idx, "connectors")
+    incomplete = [r for r in all_connectors if not (r.get("end1_resolved") and r.get("end2_resolved"))]
+
+    def endpoint_in(pid: str | None, target: str) -> bool:
+        if pid is None:
+            return False
+        return idx.is_within(pid, target) if inc else pid == target
+
     if mode == "Entre deux Parts":
         c1, c2 = st.columns(2)
         a = labels[c1.selectbox("Part A", list(labels), key="ex_a")]
         b = labels[c2.selectbox("Part B", list(labels), index=1, key="ex_b")]
         rows = exchanges_between(idx, a, b, inc)
+        if show_incomplete:
+            partial = [r for r in incomplete
+                       if any(endpoint_in(r.get(f"end{side}_part_id"), target)
+                              for side in ("end1", "end2") for target in (a, b))]
+            rows.extend({**r, "orientation": "extrémité non rattachée"} for r in partial)
     elif mode == "Voisinage d'une Part":
         a = labels[st.selectbox("Part", list(labels), key="ex_n")]
         rows = connectors_of_part(idx, a, inc)
+        if show_incomplete:
+            rows.extend(r for r in incomplete
+                        if any(endpoint_in(r.get(f"end{side}_part_id"), a)
+                               for side in ("end1", "end2")))
     else:
-        rows = cached_rows(idx, "connectors")
+        rows = all_connectors if show_incomplete else [
+            r for r in all_connectors if r.get("end1_resolved") and r.get("end2_resolved")]
 
     # Filtres
     f1, f2 = st.columns(2)
@@ -123,22 +160,31 @@ def render_exchanges(client, project_id: str) -> None:
         st.info("Aucun echange pour cette selection.")
     else:
         show_df(_df(rows, ["orientation"] + CONN_COLS if mode == "Entre deux Parts" else CONN_COLS))
+        styles = connector_style_map(str(r.get("@type", "?")) for r in rows)
+        legend = " · ".join(f"{kind}: {style['shape']}, {style['color']}"
+                            for kind, style in styles.items())
         o1, o2, o3 = st.columns(3)
-        as_node = o1.checkbox("Connecteur en noeud", True)
-        rankdir = o2.selectbox("Sens du graphe", ["LR", "TB"])
+        as_node = o1.selectbox("Présentation", ["Connecteur en noeud", "Lien direct"]) == "Connecteur en noeud"
+        rankdir = o2.selectbox("Disposition", ["LR", "TB"],
+                               format_func=lambda value: "Gauche à droite" if value == "LR" else "Haut en bas")
+        label_options = ["Type + nombre", "Type", "Aucune"] if mode == "Vue d'ensemble" \
+            else ["Nom + type", "Nom", "Type", "Aucune"]
+        label_mode = o3.selectbox("Étiquettes", label_options)
         if mode == "Vue d'ensemble":
-            st.graphviz_chart(build_overview_dot(rows, rankdir))
+            st.graphviz_chart(build_overview_dot(rows, rankdir, label_mode))
+            st.caption("Type : couleur — " + legend)
             n2 = n2_matrix(rows)
             if not n2.empty:
                 st.markdown("**Matrice N2** (valeur = nb de connecteurs ; flux : sens defini ; connexions non orientees : comptees dans les deux sens)")
                 st.dataframe(n2)
         else:
-            dot, registry = build_exchange_dot(rows, ports_by_id, as_node, rankdir)
+            dot, registry = build_exchange_dot(rows, ports_by_id, as_node, rankdir, label_mode)
             st.graphviz_chart(dot)
             o3.download_button("Telecharger le .dot", dot, "echanges.dot", "text/plain")
-            st.caption("Trait plein avec fleche = flux oriente (FlowConnection/ItemFlow) ; "
+            st.caption("Trait plein avec fleche = relation orientee (flux, succession ou dependance) ; "
                        "sans fleche = connexion non orientee ; pointilles rouges = extremite non resolue ; "
                        "[in]/[out] = direction du port si definie, ~ = port conjugue.")
+            st.caption("Type : forme et couleur — " + legend)
             with st.expander("Naviguer vers les proprietes d'un element du diagramme"):
                 names = {f"{idx.name(idx.by_id.get(eid)) or '?'}  ({idx.by_id.get(eid, {}).get('@type')})  "
                          f"[{eid}]": eid for eid in dict.fromkeys(registry.values())}

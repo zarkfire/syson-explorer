@@ -20,8 +20,8 @@ def render_diagnostic(client, project_id: str) -> None:
     if idx is None:
         return
     render_status(client, project_id, "refresh_diagnostic")
-    samples = st.checkbox("Inclure un echantillon brut par type principal dans le rapport "
-                          "(contient des donnees de ton modele)", False)
+    samples = st.checkbox("Inclure des echantillons bruts et les extremites non resolues "
+                          "dans le rapport (contient des donnees de ton modele)", False)
     rep = diagnose(idx, include_samples=samples)
     st.caption(f"{rep['n_elements']} element(s) analyse(s)")
     for f in rep["findings"]:
