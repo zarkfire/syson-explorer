@@ -54,8 +54,23 @@ def _check_parts(types: Counter, add: Callable[[str, str], None]) -> int:
 def _check_connectors(index: ModelIndex, types: Counter, add: Callable[[str, str], None]) -> None:
     conns = cached_rows(index, "connectors")
     ctypes = set(schema.get("connector_types"))
-    candidates = sorted(t for t in types if t not in ctypes and not is_relationship(t)
-                        and any(h in t for h in CONNECTOR_HINTS))
+    extracted_types = {r.get("@type") for r in conns}
+    endpoint_groups = schema.get("connector_endpoint_groups") or []
+    endpoint_groups = list(endpoint_groups)
+    endpoint_groups += [[key] for key in (schema.get("connector_end_keys") or [])]
+    source_target = schema.get("connector_source_target_keys") or []
+    if source_target:
+        endpoint_groups.append(source_target)
+
+    def has_endpoint_pair(element: dict) -> bool:
+        return any(sum(len(index.ref_ids(element.get(key))) for key in group) >= 2
+                   for group in endpoint_groups if isinstance(group, list) and group)
+
+    candidates = sorted(t for t in types if t not in ctypes and t not in extracted_types
+                        and t != "FlowEnd"
+                        and not is_relationship(t)
+                        and any(h in t for h in CONNECTOR_HINTS)
+                        and any(e.get("@type") == t and has_endpoint_pair(e) for e in index.elements))
     if not conns:
         add("warning", "Aucun connecteur extrait."
             + (f" Types ressemblant a des connecteurs presents mais non reconnus : {', '.join(candidates)}"
@@ -137,7 +152,9 @@ def diagnose(index: ModelIndex, include_samples: bool = False, total_input: int 
         "dangling_references": [{"owner_type": t, "field": k, "count": c}
                                 for (t, k), c in dangling.most_common()],
         "schema_in_use": {k: schema.get(k) for k in
-                          ("connector_types", "connector_end_keys", "referenced_feature_keys",
+                          ("connector_types", "flow_types", "connector_end_keys",
+                           "connector_source_target_keys", "connector_endpoint_groups",
+                           "referenced_feature_keys", "endpoint_feature_keys",
                            "chaining_keys", "part_types")},
     }
     if include_samples:
@@ -150,4 +167,17 @@ def diagnose(index: ModelIndex, include_samples: bool = False, total_input: int 
                 seen.add(t)
                 samples.append(e)
         report["samples"] = samples
+        unresolved = [r for r in cached_rows(index, "connectors")
+                      if not (r.get("end1_resolved") and r.get("end2_resolved"))]
+        def resolve(rid: object) -> dict | None:
+            return index.by_id.get(rid) if isinstance(rid, str) else None
+
+        report["unresolved_connector_samples"] = [
+            {"connector": resolve(r["id"]),
+             "ends": [{"id": r.get(f"end{side}_id"),
+                       "resolution_note": r.get(f"end{side}_note"),
+                       "element": resolve(r.get(f"end{side}_id"))}
+                      for side in (1, 2)]}
+            for r in unresolved
+        ]
     return report
