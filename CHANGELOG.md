@@ -1,4 +1,27 @@
 # Changelog
+## 1.4.2
+### Ajoute
+- **Onglet 9. Comparaison** : deux elements cote a cote (proprietes, relations, differences), deux jeux
+  d'identifiants (communs, seulement A, seulement B) ou deux instantanes d'un modele (modele courant et/ou
+  copies locales : ajoutes, supprimes, modifies avec champs modifies, inchanges) par identifiant stable et
+  empreinte ; exports JSON et CSV (`services/compare.py`).
+- **Onglet 10. Sous-modele** : element racine + descendants, elements references par profondeur (0 a 5),
+  JSON rechargeable, references sortantes listees et exportables (`services/submodel.py`).
+- **Onglet 11. Requetes et jeux** : requetes combinables (AND/OR, portee, predefinis) executees, enregistrees,
+  rechargees et supprimees ; jeux d'identifiants et operations ensemblistes ; annotations locales (statut,
+  tags, commentaire). Donnees stockees uniquement sur le poste, jamais envoyees a SysON
+  (`services/query.py`, `selection.py`, `local_store.py`).
+### Modifie
+- **Interface des onglets 9 a 11** : lignes de champs et de boutons alignees en bas (`vertical_alignment`),
+  sous-modele decoupe en trois etapes encadrees, libelles et aides plus clairs, textes d'exemple, case
+  « Afficher seulement les differences », messages quand un resultat est vide et panneau indiquant le dossier
+  des donnees locales.
+- Documentation : `README.md`, `docs/utilisation.md`, `docs/developpement.md` et `ROADMAP.md` (Phase 1 terminee).
+### Corrige
+- Pagination : un `Link rel="next"` hors de l'origine ou du chemin de l'API est refuse.
+- Types de connecteurs inconnus : signales par le Diagnostic, jamais devines.
+- Voisinage d'une Part : seuls les connecteurs incomplets lies a la Part sont ajoutes.
+- `mypy` : 3 erreurs corrigees ; certificat TLS de test fiabilise.
 ## 1.4.0 (en preparation)
 ### Distribution et installation (phase 2)
 - **Donnees separees du programme** : configuration, copies locales, logs, exports et sauvegardes sont stockes dans un

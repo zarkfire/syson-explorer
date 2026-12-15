@@ -32,7 +32,7 @@ Guide complet : [première utilisation](docs/premiere-utilisation.md).
 | [Installation, mise à jour, désinstallation](docs/installation.md) | [Première utilisation](docs/premiere-utilisation.md) |
 | [Utilisation des fonctionnalités](docs/utilisation.md) | [Dépannage](docs/depannage.md) |
 | [Administration et sécurité](docs/administration.md) | [FAQ](docs/faq.md) · [Glossaire](docs/glossaire.md) |
-| [Documentation technique (contributeurs)](docs/developpement.md) | [Notes de version](CHANGELOG.md) · [Feuille de route](ROADMAP.md) |
+| [Documentation technique (contributeurs)](docs/developpement.md) | [Notes de version](CHANGELOG.md) · [Feuille de route](ROADMAP.md) · [Audit fonctionnel et priorités](AUDIT-FONCTIONNALITES.md) |
 
 ## Vos données
 
